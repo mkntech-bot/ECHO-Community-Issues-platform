@@ -23,6 +23,15 @@
     color: #f1f5f9;
   }
 
+  @media (max-width: 767px) {
+    html,
+    body {
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+  }
+
   h1,
   h2,
   h3,
@@ -237,10 +246,59 @@ html.dark .echo-map-container .maplibregl-popup-close-button {
   will-change: transform;
 }
 
+@keyframes echo-wave-live {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes echo-wave-pulse {
+  0%,
+  100% {
+    opacity: var(--wave-min-opacity, 0.65);
+    transform: translateX(0);
+  }
+  45% {
+    opacity: var(--wave-max-opacity, 1);
+    transform: translateX(0.9px);
+  }
+}
+
+.echo-wave-live {
+  animation: echo-wave-live 1.9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.echo-wave-arc-1 {
+  --wave-min-opacity: 0.68;
+  --wave-max-opacity: 1;
+  animation: echo-wave-pulse 1.9s ease-in-out infinite;
+}
+
+.echo-wave-arc-2 {
+  --wave-min-opacity: 0.48;
+  --wave-max-opacity: 0.92;
+  animation: echo-wave-pulse 1.9s ease-in-out 0.2s infinite;
+}
+
+.echo-wave-arc-3 {
+  --wave-min-opacity: 0.28;
+  --wave-max-opacity: 0.72;
+  animation: echo-wave-pulse 1.9s ease-in-out 0.4s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .echo-earth-surface,
   .echo-orbit-ring,
-  .echo-progress-bar {
+  .echo-progress-bar,
+  .echo-wave-live,
+  .echo-wave-arc-1,
+  .echo-wave-arc-2,
+  .echo-wave-arc-3 {
     animation: none;
   }
 }

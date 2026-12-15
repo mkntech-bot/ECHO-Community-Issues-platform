@@ -1,12 +1,16 @@
 interface EchoWordmarkProps {
   gradientId?: string;
+  liveWave?: boolean;
 }
 
-export function EchoWordmark({gradientId = 'echo-e-swoop'}: EchoWordmarkProps) {
+export function EchoWordmark({
+  gradientId = 'echo-e-swoop',
+  liveWave = false,
+}: EchoWordmarkProps) {
   return (
     <>
       {/* Custom designed E with sweeping echo arc */}
-      <svg viewBox="0 0 28 24" className="w-[24px] h-[21px] shrink-0" aria-hidden="true">
+      <svg viewBox="0 0 28 24" className="w-[20px] h-[17px] sm:w-[24px] sm:h-[21px] shrink-0" aria-hidden="true">
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="100%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#1d4ed8" />
@@ -29,7 +33,9 @@ export function EchoWordmark({gradientId = 'echo-e-swoop'}: EchoWordmarkProps) {
       {/* Echo wave structure at the end */}
       <svg
         viewBox="0 0 18 24"
-        className="w-[15px] h-[20px] ml-0.5 shrink-0 text-blue-600 dark:text-sky-400 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transform-none"
+        className={`w-[13px] h-[17px] sm:w-[15px] sm:h-[20px] ml-0.5 shrink-0 overflow-visible text-blue-600 dark:text-sky-400 transition-transform duration-200 ${
+          liveWave ? 'echo-wave-live' : 'group-hover:translate-x-0.5'
+        } motion-reduce:transform-none`}
         fill="none"
         aria-hidden="true"
       >
@@ -38,20 +44,23 @@ export function EchoWordmark({gradientId = 'echo-e-swoop'}: EchoWordmarkProps) {
           stroke="currentColor"
           strokeWidth="2.2"
           strokeLinecap="round"
+          className={liveWave ? 'echo-wave-arc-1' : undefined}
         />
         <path
           d="M6.8 6.0C10.1 9.3 10.1 14.7 6.8 18.0"
           stroke="currentColor"
           strokeWidth="2.1"
           strokeLinecap="round"
-          opacity="0.82"
+          opacity={liveWave ? undefined : '0.82'}
+          className={liveWave ? 'echo-wave-arc-2' : undefined}
         />
         <path
           d="M11.2 3.5C15.8 8.2 15.8 15.8 11.2 20.5"
           stroke="currentColor"
           strokeWidth="2.0"
           strokeLinecap="round"
-          opacity="0.58"
+          opacity={liveWave ? undefined : '0.58'}
+          className={liveWave ? 'echo-wave-arc-3' : undefined}
         />
       </svg>
     </>

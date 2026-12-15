@@ -1660,7 +1660,7 @@ export function CommunityMap({
 
         {/* Search Dropdown */}
         {searchResults.length > 0 && (
-          <div className="bg-white/95 dark:bg-[#0b162c]/95 backdrop-blur-md border border-slate-200 dark:border-[#1e3358] rounded-xl shadow-lg divide-y divide-slate-100 dark:divide-[#1e3358]/80 pointer-events-auto overflow-hidden">
+          <div className="bg-white/95 dark:bg-[#0b162c]/95 backdrop-blur-md border border-slate-200 dark:border-[#1e3358] rounded-xl shadow-lg divide-y divide-slate-100 dark:divide-[#1e3358]/80 pointer-events-auto max-h-[45dvh] overflow-y-auto overscroll-contain">
             {searchResults.map((res, idx) => (
               <button
                 key={`${res.lat}-${res.lng}-${idx}`}
@@ -1677,7 +1677,7 @@ export function CommunityMap({
 
         {/* Collapsible Map Filter Panel */}
         {showFilters && (
-          <div className="bg-white/95 dark:bg-[#0b162c]/95 backdrop-blur-md border border-slate-200 dark:border-[#1e3358] rounded-xl shadow-lg p-3.5 space-y-3 pointer-events-auto">
+          <div className="bg-white/95 dark:bg-[#0b162c]/95 backdrop-blur-md border border-slate-200 dark:border-[#1e3358] rounded-xl shadow-lg p-3.5 space-y-3 pointer-events-auto max-h-[calc(100dvh-13rem)] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                 Filter Map Issues

@@ -51,9 +51,9 @@ export function WhatsAppChannelButton({
       rel="noopener noreferrer"
       aria-label="Join ECHO WhatsApp Channel"
       title="Join ECHO WhatsApp Channel"
-      className="group relative h-10 w-10 xl:w-auto xl:px-3.5 rounded-lg border border-emerald-500/35 dark:border-[#25D366]/35 bg-emerald-50/90 dark:bg-[#0d2622]/90 text-emerald-700 dark:text-[#25D366] hover:bg-gradient-to-br hover:from-[#25D366] hover:to-[#128C7E] hover:text-white dark:hover:text-slate-950 hover:border-[#128C7E] dark:hover:border-[#25D366] hover:shadow-md hover:shadow-emerald-500/20 dark:hover:shadow-[#25D366]/20 inline-flex items-center justify-center gap-2 shrink-0 whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0b162c]"
+      className="group relative h-9 w-9 sm:h-10 sm:w-10 xl:w-auto xl:px-3.5 rounded-lg border border-emerald-500/35 dark:border-[#25D366]/35 bg-emerald-50/90 dark:bg-[#0d2622]/90 text-emerald-700 dark:text-[#25D366] hover:bg-gradient-to-br hover:from-[#25D366] hover:to-[#128C7E] hover:text-white dark:hover:text-slate-950 hover:border-[#128C7E] dark:hover:border-[#25D366] hover:shadow-md hover:shadow-emerald-500/20 dark:hover:shadow-[#25D366]/20 inline-flex items-center justify-center gap-2 shrink-0 whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] active:scale-95 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#25D366] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0b162c]"
     >
-      <WhatsAppGlyph className="w-[19px] h-[19px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 group-hover:-rotate-6 motion-reduce:transform-none" />
+      <WhatsAppGlyph className="w-[18px] h-[18px] sm:w-[19px] sm:h-[19px] shrink-0 transition-transform duration-200 ease-out group-hover:scale-110 group-hover:-rotate-6 motion-reduce:transform-none" />
       <span className="hidden xl:inline text-xs font-semibold tracking-tight">
         WhatsApp Channel
       </span>

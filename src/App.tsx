@@ -419,18 +419,18 @@ function EchoWorkspace() {
   const aiAuthIdentityKey = `${firebaseUser?.uid || 'guest'}:${adminRecord?.role || 'none'}:${adminRecord?.assignedCountry || ''}:${myLeaderDir?.active ? myLeaderDir.tier : 'none'}:${myLeaderDir?.areaOfResponsibility || ''}:${userProfile?.suspended ? 'suspended' : 'ok'}`;
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#060d1f] text-slate-900 dark:text-slate-100">
+    <div className="fixed inset-0 h-screen supports-[height:100dvh]:h-[100dvh] w-full overflow-hidden flex flex-col md:static md:inset-auto md:min-h-screen md:h-auto md:overflow-visible bg-slate-50 dark:bg-[#060d1f] text-slate-900 dark:text-slate-100">
       {/* Three-Zone Top Bar Contract */}
-      <header className="h-16 bg-white/95 dark:bg-[#0b162c]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#1e3358] px-3 sm:px-6 flex items-center justify-between gap-3 md:gap-6 sticky top-0 z-[460]">
+      <header className="h-16 shrink-0 bg-white/95 dark:bg-[#0b162c]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#1e3358] px-2.5 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-3 md:gap-6 sticky top-0 z-[460]">
         {/* Zone 1: Mobile hamburger (phone only) + single wordmark */}
-        <div className="flex items-center gap-1.5 md:gap-0 shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1.5 md:gap-0 min-w-0 shrink-0">
           <button
             type="button"
             onClick={() => setMobileNavOpen(true)}
             aria-label="Open navigation menu"
             aria-expanded={mobileNavOpen}
             aria-controls="mobile-nav-drawer"
-            className="md:hidden min-h-[44px] min-w-[44px] -ml-1.5 flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+            className="md:hidden min-h-[40px] min-w-[38px] sm:min-h-[44px] sm:min-w-[44px] -ml-1 sm:-ml-1.5 flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -442,9 +442,9 @@ function EchoWorkspace() {
               setActiveTab('map');
             }}
             aria-label="ECHO — Live Map"
-            className="group inline-flex items-center gap-0.5 text-[21px] leading-none font-bold tracking-[0.08em] text-slate-900 dark:text-white font-['Outfit',var(--font-display)] whitespace-nowrap shrink-0 cursor-pointer py-1 px-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+            className="group inline-flex items-center gap-0.5 text-[17px] sm:text-[21px] leading-none font-bold tracking-[0.04em] sm:tracking-[0.08em] text-slate-900 dark:text-white font-['Outfit',var(--font-display)] whitespace-nowrap shrink-0 cursor-pointer py-1 px-0.5 sm:px-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
           >
-            <EchoWordmark gradientId="echo-e-swoop-header" />
+            <EchoWordmark gradientId="echo-e-swoop-header" liveWave />
           </button>
         </div>
 
@@ -519,7 +519,7 @@ function EchoWorkspace() {
         </nav>
 
         {/* Zone 3: WhatsApp Channel + Mobile bell + Desktop Account Menu / Sign In + Primary Report CTA */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <WhatsAppChannelButton variant="header" />
 
           {userProfile && (
@@ -527,7 +527,7 @@ function EchoWorkspace() {
               type="button"
               onClick={() => setActiveTab('notifications')}
               aria-label={`Open notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
-              className="md:hidden relative min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-[#1e3358] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+              className="md:hidden relative min-h-[36px] min-w-[36px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-[#1e3358] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
             >
               <Bell className="w-4 h-4" />
               {unreadCount > 0 && (
@@ -665,34 +665,40 @@ function EchoWorkspace() {
                 </div>
               )}
             </div>
-          ) : (
+          ) : authReady && !firebaseUser ? (
             <button
               type="button"
               onClick={() => {
                 setAuthPromptReason(null);
                 setAuthModalOpen(true);
               }}
-              className="hidden md:inline-flex h-10 px-3.5 rounded-lg border border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#11203d]/70 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#11203d] items-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+              className="inline-flex h-9 sm:h-10 px-2 sm:px-3.5 rounded-lg border border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#11203d]/70 text-[11px] sm:text-sm font-semibold sm:font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#11203d] items-center whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
             >
               Sign In
             </button>
-          )}
+          ) : null}
 
           <button
             type="button"
             onClick={handleReportButtonClick}
-            className="h-10 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-white dark:text-slate-950 bg-[#0f295c] dark:bg-sky-400 rounded-lg hover:bg-[#173b82] dark:hover:bg-sky-300 shadow-sm inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0b162c]"
+            className="h-9 sm:h-10 px-2 sm:px-4 text-[11px] sm:text-sm font-semibold text-white dark:text-slate-950 bg-[#0f295c] dark:bg-sky-400 rounded-lg hover:bg-[#173b82] dark:hover:bg-sky-300 shadow-sm inline-flex items-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0b162c]"
           >
-            <Plus className="w-4 h-4 shrink-0" />
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Report Issue</span>
           </button>
         </div>
       </header>
 
       {/* Main Content Viewport */}
-      <main className="flex-1 relative">
+      <main
+        className={`flex-1 min-h-0 relative ${
+          activeTab === 'map'
+            ? 'overflow-hidden'
+            : 'overflow-y-auto overscroll-y-contain md:overflow-visible'
+        }`}
+      >
         {activeTab === 'map' && (
-          <div className="h-[calc(100vh-4rem)] supports-[height:100dvh]:h-[calc(100dvh-4rem)] w-full">
+          <div className="h-full md:h-[calc(100vh-4rem)] md:supports-[height:100dvh]:h-[calc(100dvh-4rem)] w-full">
             <CommunityMap
               issues={activeMapIssues}
               allIssues={issues}
