@@ -1,0 +1,590 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe user profile and preferred map community settings without private telephone numbers.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "region": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "preferredCommunity": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "preferredLat": { "type": "number" },
+        "preferredLng": { "type": "number" },
+        "leaderStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "verified", "more_info", "not_verified", "revoked"]
+        },
+        "leaderTier": {
+          "type": "string",
+          "enum": ["none", "community", "district", "regional", "national"]
+        },
+        "leaderTitle": { "type": "string", "maxLength": 100 },
+        "leaderCountry": { "type": "string", "maxLength": 80 },
+        "leaderArea": { "type": "string", "maxLength": 120 },
+        "leaderInstitution": { "type": "string", "maxLength": 120 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "phoneStatus": {
+          "type": "string",
+          "enum": ["unverified", "unreachable_flagged"]
+        },
+        "suspended": { "type": "boolean" },
+        "dailyReportDate": { "type": "string", "maxLength": 10 },
+        "dailyReportCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "country",
+        "region",
+        "district",
+        "preferredCommunity",
+        "preferredLat",
+        "preferredLng",
+        "leaderStatus",
+        "leaderTier",
+        "phoneStatus",
+        "suspended",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Strictly private user telephone contact information isolated from public profiles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "telephone": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^\\+?[0-9\\-\\s()]{6,24}$" },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phoneStatus": {
+          "type": "string",
+          "enum": ["unverified", "unreachable_flagged"]
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "telephone", "country", "phoneStatus", "updatedAt"]
+    },
+    "CommunityIssue": {
+      "title": "CommunityIssue",
+      "description": "Public community issue record without private reporter contact fields.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Roads & Bridges",
+            "Drainage & Flooding",
+            "Streetlights & Public Lighting",
+            "Water & Sanitation",
+            "Waste & Environmental Hazards",
+            "Public Facilities & Safety",
+            "Other Community Issue"
+          ]
+        },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "region": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "community": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "addressNote": { "type": "string", "maxLength": 200 },
+        "digitalAddress": { "type": "string", "maxLength": 40 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "photoUrls": {
+          "type": "array",
+          "description": "Up to 8 attached photographic evidence URLs; reporters can append additional photos after submission."
+        },
+        "status": { "type": "string", "enum": ["unresolved", "resolved"] },
+        "escalationTier": {
+          "type": "string",
+          "enum": ["community", "district", "regional", "national"]
+        },
+        "escalationReason": { "type": "string", "maxLength": 500 },
+        "escalatedAt": { "type": "string", "format": "date-time" },
+        "confirmationCount": { "type": "number" },
+        "flagCount": { "type": "number" },
+        "hiddenByModeration": { "type": "boolean" },
+        "lastWeeklyPromptAt": { "type": "string", "format": "date-time" },
+        "weeklyUnansweredCount": { "type": "number" },
+        "likeCount": { "type": "number" },
+        "commentCount": { "type": "number" },
+        "lastCommentId": { "type": "string", "maxLength": 128 },
+        "moderationStatus": { "type": "string", "enum": ["none", "under_review", "action_taken", "dismissed"] },
+        "moderationNote": { "type": "string", "maxLength": 500 },
+        "moderatedByUid": { "type": "string", "maxLength": 128 },
+        "moderatedAt": { "type": "string", "format": "date-time" },
+        "resolvedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "reporterUid",
+        "reporterName",
+        "title",
+        "description",
+        "category",
+        "country",
+        "region",
+        "district",
+        "community",
+        "lat",
+        "lng",
+        "photoUrls",
+        "status",
+        "escalationTier",
+        "confirmationCount",
+        "flagCount",
+        "hiddenByModeration",
+        "weeklyUnansweredCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IssuePrivateContact": {
+      "title": "IssuePrivateContact",
+      "description": "Reporter telephone contact attached to a specific issue, accessible to active verified leaders and matching admins.",
+      "type": "object",
+      "properties": {
+        "issueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "telephone": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^\\+?[0-9\\-\\s()]{6,24}$" },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "region": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "district": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "community": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phoneStatus": { "type": "string", "enum": ["unverified", "unreachable_flagged"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "issueId",
+        "reporterUid",
+        "telephone",
+        "country",
+        "region",
+        "district",
+        "community",
+        "phoneStatus",
+        "updatedAt"
+      ]
+    },
+    "IssueConfirmation": {
+      "title": "IssueConfirmation",
+      "description": "Witness confirmation by a registered user for an existing issue.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "note": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "issueId", "userName", "createdAt"]
+    },
+    "IssueFlag": {
+      "title": "IssueFlag",
+      "description": "Abuse or scope moderation flag submitted by a registered user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "False or Misleading Information",
+            "Duplicate Report",
+            "Abusive or Offensive Content",
+            "Off-Topic / Private Household Issue",
+            "Spam",
+            "Private or Household Issue",
+            "Offensive Content",
+            "False Information"
+          ]
+        },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "issueId", "country", "reason", "createdAt"]
+    },
+    "IssueLike": {
+      "title": "IssueLike",
+      "description": "Per-user like record for a community issue.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "issueId", "userName", "createdAt"]
+    },
+    "IssueComment": {
+      "title": "IssueComment",
+      "description": "Community comment or reply on an issue report.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "authorAvatarUrl": { "type": "string", "maxLength": 500 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "parentCommentId": { "type": "string", "maxLength": 128 },
+        "replyToAuthorName": { "type": "string", "maxLength": 100 },
+        "likeCount": { "type": "number" },
+        "flagCount": { "type": "number" },
+        "removedByModeration": { "type": "boolean" },
+        "moderationReason": { "type": "string", "maxLength": 500 },
+        "moderatedByUid": { "type": "string", "maxLength": 128 },
+        "moderatedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "issueId", "authorUid", "authorName", "body", "likeCount", "flagCount", "removedByModeration", "createdAt", "updatedAt"]
+    },
+    "CommentLike": {
+      "title": "CommentLike",
+      "description": "Per-user like record for a comment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "commentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "issueId", "commentId", "createdAt"]
+    },
+    "CommentFlag": {
+      "title": "CommentFlag",
+      "description": "Per-user moderation report on an inappropriate comment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "commentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "issueId", "commentId", "country", "reason", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Moderation queue record for reported issues and comments with full administrative audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["issue", "comment"] },
+        "issueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issueTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "commentId": { "type": "string", "maxLength": 128 },
+        "commentExcerpt": { "type": "string", "maxLength": 300 },
+        "targetAuthorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetAuthorName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "under_review", "removed", "hidden", "restored", "dismissed"] },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedByName": { "type": "string", "maxLength": 100 },
+        "moderationNote": { "type": "string", "maxLength": 500 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "targetType", "issueId", "issueTitle", "targetAuthorUid", "targetAuthorName",
+        "country", "reporterUid", "reporterName", "reason", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "LeaderApplication": {
+      "title": "LeaderApplication",
+      "description": "Human-reviewed leader verification application and supporting evidence.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicantName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "leadershipTitle": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "tier": { "type": "string", "enum": ["community", "district", "regional", "national"] },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "areaOfResponsibility": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "institution": { "type": "string", "maxLength": 120 },
+        "evidenceSummary": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "evidenceFileUrls": { "type": "array" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verified", "more_info", "not_verified", "revoked"]
+        },
+        "reviewingAdminUid": { "type": "string", "maxLength": 128 },
+        "reviewingAdminName": { "type": "string", "maxLength": 100 },
+        "reviewNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "applicantUid",
+        "applicantName",
+        "leadershipTitle",
+        "tier",
+        "country",
+        "areaOfResponsibility",
+        "evidenceSummary",
+        "evidenceFileUrls",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Verification administrator role record (Global Admin or Country Admin).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["global_admin", "country_admin"] },
+        "assignedCountry": { "type": "string", "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "appointedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "role", "assignedCountry", "active", "appointedByUid", "createdAt", "updatedAt"]
+    },
+    "AdminInvite": {
+      "title": "AdminInvite",
+      "description": "Invitation created by the Global Admin for a Country Verification Administrator.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["country_admin"] },
+        "assignedCountry": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "invitedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "acceptedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "name", "role", "assignedCountry", "status", "invitedByUid", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "In-app notification for reporters, verified leaders, leader applicants, and admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": {
+          "type": "string",
+          "enum": [
+            "weekly_check",
+            "issue_local",
+            "issue_escalated",
+            "issue_confirmed",
+            "issue_resolved",
+            "issue_comment",
+            "comment_reply",
+            "moderation_action",
+            "leader_verification",
+            "admin_invite",
+            "phone_flagged",
+            "system"
+          ]
+        },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "issueId": { "type": "string", "maxLength": 128 },
+        "commentId": { "type": "string", "maxLength": 128 },
+        "parentCommentId": { "type": "string", "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "actionTaken": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientUid", "type", "title", "body", "read", "createdAt"]
+    },
+    "ContactAccessLog": {
+      "title": "ContactAccessLog",
+      "description": "Audit log created whenever a verified leader accesses a reporter's private contact number.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issueId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "leaderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "leaderName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "accessedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "issueId", "leaderUid", "leaderName", "country", "accessedAt"]
+    },
+    "VerifiedLeaderDirectory": {
+      "title": "VerifiedLeaderDirectory",
+      "description": "Official verified leader jurisdiction record (non-PII) managed strictly by verification admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "leadershipTitle": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "tier": { "type": "string", "enum": ["community", "district", "regional", "national"] },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "areaOfResponsibility": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "institution": { "type": "string", "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "verifiedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "leadershipTitle",
+        "tier",
+        "country",
+        "areaOfResponsibility",
+        "active",
+        "verifiedByUid",
+        "updatedAt"
+      ]
+    },
+    "AiAuditLog": {
+      "title": "AiAuditLog",
+      "description": "Immutable non-PII audit log for sensitive ECHO Community Intelligence Agent actions.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorRole": { "type": "string", "enum": ["verified_leader", "country_admin", "global_admin"] },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "scopeLabel": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "toolSummary": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["allowed", "denied", "error"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "actorUid",
+        "actorRole",
+        "action",
+        "country",
+        "scopeLabel",
+        "toolSummary",
+        "status",
+        "createdAt"
+      ]
+    },
+    "MediaUpload": {
+      "title": "MediaUpload",
+      "description": "Immutable compressed image or evidence document persisted for cross-instance serving via /api/uploads.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploaderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+        },
+        "sizeBytes": { "type": "number" },
+        "dataBase64": { "type": "string", "minLength": 4, "maxLength": 940000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uploaderUid", "mimeType", "sizeBytes", "dataBase64", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Registered user profile and geographical map preferences."
+    },
+    "/users/{uid}/private/contact": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Strictly private user telephone number accessible only to the owning user."
+    },
+    "/issues/{issueId}": {
+      "schema": { "$ref": "#/entities/CommunityIssue" },
+      "description": "Public community issue reports and tracking metadata."
+    },
+    "/issues/{issueId}/privateContact/reporter": {
+      "schema": { "$ref": "#/entities/IssuePrivateContact" },
+      "description": "Private reporter contact telephone accessible only to active verified leaders and matching admins."
+    },
+    "/issues/{issueId}/confirmations/{uid}": {
+      "schema": { "$ref": "#/entities/IssueConfirmation" },
+      "description": "Per-user witness confirmation records for an issue."
+    },
+    "/issues/{issueId}/flags/{uid}": {
+      "schema": { "$ref": "#/entities/IssueFlag" },
+      "description": "Abuse/off-topic moderation flags submitted on an issue."
+    },
+    "/issues/{issueId}/likes/{uid}": {
+      "schema": { "$ref": "#/entities/IssueLike" },
+      "description": "Per-user likes on a community issue."
+    },
+    "/issues/{issueId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/IssueComment" },
+      "description": "Comments and threaded replies on a community issue."
+    },
+    "/issues/{issueId}/comments/{commentId}/likes/{uid}": {
+      "schema": { "$ref": "#/entities/CommentLike" },
+      "description": "Per-user likes on a comment."
+    },
+    "/issues/{issueId}/comments/{commentId}/flags/{uid}": {
+      "schema": { "$ref": "#/entities/CommentFlag" },
+      "description": "Abuse/inappropriate flags on a comment."
+    },
+    "/moderationReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Moderation review queue and audit trail for reported issues and comments."
+    },
+    "/leaderApplications/{appId}": {
+      "schema": { "$ref": "#/entities/LeaderApplication" },
+      "description": "Human-reviewed leader registration applications and supporting evidence."
+    },
+    "/verifiedLeaders/{uid}": {
+      "schema": { "$ref": "#/entities/VerifiedLeaderDirectory" },
+      "description": "Verified leader directory used for routing notifications and granting verified leader contact access."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Global Admin and Country Verification Administrator role assignments."
+    },
+    "/adminInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/AdminInvite" },
+      "description": "Country Administrator invitations managed by the Global Admin."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "In-app notifications scoped per recipient user."
+    },
+    "/contactAccessLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ContactAccessLog" },
+      "description": "Audit logs for verified leader access to reporter telephone numbers."
+    },
+    "/aiAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AiAuditLog" },
+      "description": "Immutable non-PII audit logs for ECHO AI agent queries, tool executions, and denied access attempts."
+    },
+    "/mediaUploads/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaUpload" },
+      "description": "Immutable uploaded photograph and evidence payloads keyed by cryptographic random ID."
+    }
+  }
+}

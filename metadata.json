@@ -1,0 +1,6 @@
+{
+  "name": "ECHO — Community Issues Platform",
+  "description": "International community-issues reporting, confirmation, escalation, and resolution tracking platform connecting residents with verified local leaders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

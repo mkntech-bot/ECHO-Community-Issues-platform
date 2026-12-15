@@ -1,0 +1,1338 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Read-only startup connectivity probe
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // ---------- Global Primitives & Helpers ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true;
+    }
+
+    // Passing country == '' checks for Global Admin only; passing a non-empty country
+    // matches Global Admin or an active, non-suspended Country Admin assigned to that exact country.
+    function isAdmin(country) {
+      return isSignedIn() && (
+        ('email' in request.auth.token && request.auth.token.email.lower() == 'ainooj70@gmail.com') ||
+        (
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+          (
+            get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'global_admin' ||
+            (
+              country != '' &&
+              isNotSuspended() &&
+              get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'country_admin' &&
+              get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.assignedCountry is string &&
+              get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.assignedCountry.size() >= 2 &&
+              get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.assignedCountry.lower() != 'all' &&
+              get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.assignedCountry == country
+            )
+          )
+        )
+      );
+    }
+
+    function isNotSuspended() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.suspended == false;
+    }
+
+    function isActiveVerifiedLeader() {
+      return isSignedIn() && isNotSuspended() &&
+        exists(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.active == true;
+    }
+
+    function isLeaderForIssue(country, region, district, community) {
+      return isActiveVerifiedLeader() &&
+        get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.country == country && (
+          get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.tier == 'national' ||
+          (get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.tier == 'regional' &&
+            get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.areaOfResponsibility == region) ||
+          (get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.tier == 'district' &&
+            get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.areaOfResponsibility == district) ||
+          (get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.tier == 'community' &&
+            get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.areaOfResponsibility == community)
+        );
+    }
+
+    function isValidPhotoUrl(u) {
+      return u is string && u.size() >= 1 && u.size() <= 500 &&
+        u.matches('^(/api/uploads/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)|https://[a-zA-Z0-9.\\-]+(:[0-9]{1,5})?/[a-zA-Z0-9_\\-./?=&%+~:@!,*()]+)$');
+    }
+
+    function isValidPhotoUrls(arr) {
+      return arr is list && arr.size() <= 8 &&
+        (arr.size() < 1 || isValidPhotoUrl(arr[0])) &&
+        (arr.size() < 2 || isValidPhotoUrl(arr[1])) &&
+        (arr.size() < 3 || isValidPhotoUrl(arr[2])) &&
+        (arr.size() < 4 || isValidPhotoUrl(arr[3])) &&
+        (arr.size() < 5 || isValidPhotoUrl(arr[4])) &&
+        (arr.size() < 6 || isValidPhotoUrl(arr[5])) &&
+        (arr.size() < 7 || isValidPhotoUrl(arr[6])) &&
+        (arr.size() < 8 || isValidPhotoUrl(arr[7]));
+    }
+
+    function isValidEvidenceUrl(u) {
+      return u is string && u.size() >= 1 && u.size() <= 500 &&
+        u.matches('^(/api/uploads/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp|pdf)|https://[a-zA-Z0-9.\\-]+(:[0-9]{1,5})?/[a-zA-Z0-9_\\-./?=&%+~:@!,*()]+)$');
+    }
+
+    function isValidEvidenceFileUrls(arr) {
+      return arr is list && arr.size() <= 3 &&
+        (arr.size() < 1 || isValidEvidenceUrl(arr[0])) &&
+        (arr.size() < 2 || isValidEvidenceUrl(arr[1])) &&
+        (arr.size() < 3 || isValidEvidenceUrl(arr[2]));
+    }
+
+    function isValidUserProfile(d) {
+      return d.uid is string && isValidId(d.uid) &&
+        d.fullName is string && d.fullName.size() >= 1 && d.fullName.size() <= 100 &&
+        d.country is string && d.country.size() >= 1 && d.country.size() <= 80 &&
+        d.region is string && d.region.size() >= 1 && d.region.size() <= 100 &&
+        d.district is string && d.district.size() >= 1 && d.district.size() <= 120 &&
+        d.preferredCommunity is string && d.preferredCommunity.size() >= 1 && d.preferredCommunity.size() <= 120 &&
+        d.preferredLat is number && d.preferredLat >= -90 && d.preferredLat <= 90 &&
+        d.preferredLng is number && d.preferredLng >= -180 && d.preferredLng <= 180 &&
+        d.leaderStatus in ['none', 'pending', 'verified', 'more_info', 'not_verified', 'revoked'] &&
+        d.leaderTier in ['none', 'community', 'district', 'regional', 'national'] &&
+        d.phoneStatus in ['unverified', 'unreachable_flagged'] &&
+        d.suspended is bool &&
+        (!('leaderTitle' in d) || (d.leaderTitle is string && d.leaderTitle.size() <= 100)) &&
+        (!('leaderCountry' in d) || (d.leaderCountry is string && d.leaderCountry.size() <= 80)) &&
+        (!('leaderArea' in d) || (d.leaderArea is string && d.leaderArea.size() <= 120)) &&
+        (!('leaderInstitution' in d) || (d.leaderInstitution is string && d.leaderInstitution.size() <= 120)) &&
+        (!('avatarUrl' in d) || d.avatarUrl == null || isValidPhotoUrl(d.avatarUrl)) &&
+        (!('dailyReportDate' in d) || (d.dailyReportDate is string && d.dailyReportDate.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'))) &&
+        (!('dailyReportCount' in d) || (d.dailyReportCount is int && d.dailyReportCount >= 0 && d.dailyReportCount <= 3));
+    }
+
+    function isValidIssue(d) {
+      return d.id is string && isValidId(d.id) &&
+        d.reporterUid is string && isValidId(d.reporterUid) &&
+        d.reporterName is string && d.reporterName.size() >= 1 && d.reporterName.size() <= 100 &&
+        d.title is string && d.title.size() >= 3 && d.title.size() <= 140 &&
+        d.description is string && d.description.size() >= 10 && d.description.size() <= 2000 &&
+        d.category in [
+          'Roads & Bridges', 'Drainage & Flooding', 'Streetlights & Public Lighting',
+          'Water & Sanitation', 'Waste & Environmental Hazards', 'Public Facilities & Safety',
+          'Other Community Issue'
+        ] &&
+        d.country is string && d.country.size() >= 1 && d.country.size() <= 80 &&
+        d.region is string && d.region.size() >= 1 && d.region.size() <= 100 &&
+        d.district is string && d.district.size() >= 1 && d.district.size() <= 120 &&
+        d.community is string && d.community.size() >= 1 && d.community.size() <= 120 &&
+        d.lat is number && d.lat >= -90 && d.lat <= 90 &&
+        d.lng is number && d.lng >= -180 && d.lng <= 180 &&
+        isValidPhotoUrls(d.photoUrls) &&
+        d.status in ['unresolved', 'resolved'] &&
+        d.escalationTier in ['community', 'district', 'regional', 'national'] &&
+        d.confirmationCount is int && d.confirmationCount >= 0 &&
+        d.flagCount is int && d.flagCount >= 0 &&
+        d.hiddenByModeration is bool &&
+        d.weeklyUnansweredCount is int && d.weeklyUnansweredCount >= 0 &&
+        (!('addressNote' in d) || (d.addressNote is string && d.addressNote.size() <= 200)) &&
+        (!('digitalAddress' in d) || (d.digitalAddress is string && d.digitalAddress.size() <= 40)) &&
+        (!('escalationReason' in d) || (d.escalationReason is string && d.escalationReason.size() <= 500)) &&
+        (!('likeCount' in d) || (d.likeCount is int && d.likeCount >= 0)) &&
+        (!('commentCount' in d) || (d.commentCount is int && d.commentCount >= 0)) &&
+        (!('lastCommentId' in d) || isValidId(d.lastCommentId)) &&
+        (!('moderationStatus' in d) || d.moderationStatus in ['none', 'under_review', 'action_taken', 'dismissed']) &&
+        (!('moderationNote' in d) || (d.moderationNote is string && d.moderationNote.size() <= 500)) &&
+        (!('moderatedByUid' in d) || isValidId(d.moderatedByUid)) &&
+        (!('resolvedAt' in d) || d.resolvedAt == null || d.resolvedAt is timestamp);
+    }
+
+    function isValidComment(d) {
+      return d.id is string && isValidId(d.id) &&
+        d.issueId is string && isValidId(d.issueId) &&
+        d.authorUid is string && isValidId(d.authorUid) &&
+        d.authorName is string && d.authorName.size() >= 1 && d.authorName.size() <= 100 &&
+        (!('authorAvatarUrl' in d) || d.authorAvatarUrl == null || isValidPhotoUrl(d.authorAvatarUrl)) &&
+        d.body is string && d.body.size() >= 1 && d.body.size() <= 1000 &&
+        d.likeCount is int && d.likeCount >= 0 &&
+        d.flagCount is int && d.flagCount >= 0 &&
+        d.removedByModeration is bool &&
+        (!('parentCommentId' in d) || d.parentCommentId == null || isValidId(d.parentCommentId)) &&
+        (!('replyToAuthorName' in d) || (d.replyToAuthorName is string && d.replyToAuthorName.size() <= 100)) &&
+        (!('moderationReason' in d) || (d.moderationReason is string && d.moderationReason.size() <= 500)) &&
+        (!('moderatedByUid' in d) || isValidId(d.moderatedByUid));
+    }
+
+    function isValidLeaderApp(d) {
+      return d.id is string && isValidId(d.id) &&
+        d.applicantUid is string && isValidId(d.applicantUid) &&
+        d.applicantName is string && d.applicantName.size() >= 1 && d.applicantName.size() <= 100 &&
+        d.leadershipTitle is string && d.leadershipTitle.size() >= 2 && d.leadershipTitle.size() <= 100 &&
+        d.tier in ['community', 'district', 'regional', 'national'] &&
+        d.country is string && d.country.size() >= 1 && d.country.size() <= 80 &&
+        d.areaOfResponsibility is string && d.areaOfResponsibility.size() >= 2 && d.areaOfResponsibility.size() <= 120 &&
+        d.evidenceSummary is string && d.evidenceSummary.size() >= 10 && d.evidenceSummary.size() <= 1000 &&
+        isValidEvidenceFileUrls(d.evidenceFileUrls) &&
+        d.status in ['pending', 'verified', 'more_info', 'not_verified', 'revoked'] &&
+        (!('institution' in d) || (d.institution is string && d.institution.size() <= 120)) &&
+        (!('reviewingAdminUid' in d) || isValidId(d.reviewingAdminUid)) &&
+        (!('reviewingAdminName' in d) || (d.reviewingAdminName is string && d.reviewingAdminName.size() <= 100)) &&
+        (!('reviewNote' in d) || (d.reviewNote is string && d.reviewNote.size() <= 500));
+    }
+
+    function isValidModerationReport(d) {
+      return d.id is string && isValidId(d.id) &&
+        d.targetType in ['issue', 'comment'] &&
+        d.issueId is string && isValidId(d.issueId) &&
+        d.issueTitle is string && d.issueTitle.size() >= 1 && d.issueTitle.size() <= 140 &&
+        d.targetAuthorUid is string && isValidId(d.targetAuthorUid) &&
+        d.targetAuthorName is string && d.targetAuthorName.size() >= 1 && d.targetAuthorName.size() <= 100 &&
+        d.country is string && d.country.size() >= 1 && d.country.size() <= 80 &&
+        d.reporterUid is string && isValidId(d.reporterUid) &&
+        d.reporterName is string && d.reporterName.size() >= 1 && d.reporterName.size() <= 100 &&
+        d.reason is string && d.reason.size() >= 2 && d.reason.size() <= 120 &&
+        d.status in ['pending', 'under_review', 'removed', 'hidden', 'restored', 'dismissed'] &&
+        (!('commentId' in d) || d.commentId == null || isValidId(d.commentId)) &&
+        (!('commentExcerpt' in d) || (d.commentExcerpt is string && d.commentExcerpt.size() <= 300)) &&
+        (!('details' in d) || (d.details is string && d.details.size() <= 400)) &&
+        (!('reviewedByUid' in d) || isValidId(d.reviewedByUid)) &&
+        (!('reviewedByName' in d) || (d.reviewedByName is string && d.reviewedByName.size() <= 100)) &&
+        (!('moderationNote' in d) || (d.moderationNote is string && d.moderationNote.size() <= 500));
+    }
+
+    function isValidAdminRecord(d) {
+      return d.uid is string && isValidId(d.uid) &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 160 &&
+        d.email == d.email.lower() &&
+        d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 100 &&
+        d.role in ['global_admin', 'country_admin'] &&
+        d.assignedCountry is string && d.assignedCountry.size() >= 2 && d.assignedCountry.size() <= 80 &&
+        (
+          (d.role == 'global_admin' && d.assignedCountry == 'ALL') ||
+          (d.role == 'country_admin' && d.assignedCountry.lower() != 'all')
+        ) &&
+        d.active is bool &&
+        d.appointedByUid is string && isValidId(d.appointedByUid) &&
+        (!('inviteId' in d) || isValidId(d.inviteId));
+    }
+
+    function isValidAdminInvite(d) {
+      return d.id is string && isValidId(d.id) &&
+        d.email is string && d.email.size() >= 3 && d.email.size() <= 160 &&
+        d.email == d.email.lower() &&
+        d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        d.email != 'ainooj70@gmail.com' &&
+        d.name is string && d.name.size() >= 1 && d.name.size() <= 100 &&
+        d.role == 'country_admin' &&
+        d.assignedCountry is string && d.assignedCountry.size() >= 2 && d.assignedCountry.size() <= 80 &&
+        d.assignedCountry.lower() != 'all' &&
+        d.status in ['pending', 'accepted', 'revoked'] &&
+        d.invitedByUid is string && isValidId(d.invitedByUid) &&
+        (!('acceptedByUid' in d) || isValidId(d.acceptedByUid)) &&
+        (!('acceptedAt' in d) || d.acceptedAt is timestamp);
+    }
+
+    // ---------- Users & Private Contact ----------
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin(resource.data.country));
+      allow list: if isSignedIn() && isAdmin(resource.data.country);
+
+      allow create: if isValidId(uid) && isSignedIn() &&
+        request.resource.data.keys().hasAll([
+          'uid', 'fullName', 'country', 'region', 'district', 'preferredCommunity',
+          'preferredLat', 'preferredLng', 'leaderStatus', 'leaderTier', 'phoneStatus',
+          'suspended', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'uid', 'fullName', 'country', 'region', 'district', 'preferredCommunity',
+          'preferredLat', 'preferredLng', 'leaderStatus', 'leaderTier', 'leaderTitle',
+          'leaderCountry', 'leaderArea', 'leaderInstitution', 'avatarUrl', 'phoneStatus',
+          'suspended', 'dailyReportDate', 'dailyReportCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(request.resource.data) && (
+          (
+            request.auth.uid == uid &&
+            request.resource.data.uid == uid &&
+            request.resource.data.leaderStatus == 'none' &&
+            request.resource.data.leaderTier == 'none' &&
+            request.resource.data.phoneStatus == 'unverified' &&
+            request.resource.data.suspended == false &&
+            !('leaderTitle' in request.resource.data) &&
+            !('leaderCountry' in request.resource.data) &&
+            !('leaderArea' in request.resource.data) &&
+            !('leaderInstitution' in request.resource.data) &&
+            !('dailyReportDate' in request.resource.data) &&
+            !('dailyReportCount' in request.resource.data) &&
+            request.resource.data.createdAt == request.time &&
+            request.resource.data.updatedAt == request.time
+          ) || isAdmin('')
+        );
+
+      allow update: if isValidId(uid) && isSignedIn() &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time && (
+          (
+            isAdmin('') &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'leaderStatus', 'leaderTier', 'leaderTitle', 'leaderCountry',
+              'leaderArea', 'leaderInstitution', 'suspended', 'updatedAt'
+            ])
+          ) ||
+          (
+            (isAdmin('') || request.auth.uid != uid) &&
+            'leaderCountry' in request.resource.data &&
+            request.resource.data.leaderCountry != '' &&
+            isAdmin(request.resource.data.leaderCountry) &&
+            (
+              ('leaderCountry' in resource.data && resource.data.leaderCountry == request.resource.data.leaderCountry) ||
+              (!('leaderCountry' in resource.data) && resource.data.country == request.resource.data.leaderCountry)
+            ) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'leaderStatus', 'leaderTier', 'leaderTitle', 'leaderCountry',
+              'leaderArea', 'leaderInstitution', 'updatedAt'
+            ])
+          ) ||
+          (
+            request.auth.uid == uid &&
+            request.resource.data.suspended == resource.data.suspended && (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'fullName', 'country', 'region', 'district', 'preferredCommunity',
+                'preferredLat', 'preferredLng', 'avatarUrl', 'updatedAt'
+              ]) ||
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'avatarUrl', 'updatedAt'
+              ]) ||
+              (
+                resource.data.suspended == false &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'dailyReportDate', 'dailyReportCount', 'updatedAt'
+                ]) &&
+                request.resource.data.dailyReportDate is string &&
+                request.resource.data.dailyReportDate.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
+                request.resource.data.dailyReportCount is int &&
+                request.resource.data.dailyReportCount >= 1 &&
+                request.resource.data.dailyReportCount <= 3 && (
+                  ('dailyReportDate' in resource.data &&
+                    resource.data.dailyReportDate == request.resource.data.dailyReportDate &&
+                    request.resource.data.dailyReportCount == (('dailyReportCount' in resource.data ? resource.data.dailyReportCount : 0) + 1)) ||
+                  ((!('dailyReportDate' in resource.data) || resource.data.dailyReportDate != request.resource.data.dailyReportDate) &&
+                    request.resource.data.dailyReportCount == 1)
+                )
+              ) ||
+              (
+                resource.data.suspended == false &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'leaderStatus', 'leaderTier', 'leaderTitle', 'leaderCountry',
+                  'leaderArea', 'leaderInstitution', 'updatedAt'
+                ]) &&
+                request.resource.data.leaderStatus in ['pending', 'none'] &&
+                (request.resource.data.leaderStatus == 'none' ? request.resource.data.leaderTier == 'none' : true)
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(uid) && (isAdmin('') || (isSignedIn() && request.auth.uid == uid));
+
+      match /private/contact {
+        allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+        allow create: if isValidId(uid) && isSignedIn() && request.auth.uid == uid &&
+          request.resource.data.keys().hasAll(['uid', 'telephone', 'country', 'phoneStatus', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['uid', 'telephone', 'country', 'phoneStatus', 'updatedAt']) &&
+          request.resource.data.uid == uid &&
+          request.resource.data.country is string && request.resource.data.country.size() >= 1 && request.resource.data.country.size() <= 80 &&
+          request.resource.data.telephone is string &&
+          request.resource.data.telephone.matches('^\\+?[0-9\\-\\s()]{6,24}$') &&
+          request.resource.data.phoneStatus == 'unverified' &&
+          request.resource.data.updatedAt == request.time;
+        allow update: if isValidId(uid) && isSignedIn() && request.auth.uid == uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['telephone', 'country', 'phoneStatus', 'updatedAt']) &&
+          request.resource.data.uid == resource.data.uid &&
+          request.resource.data.country is string && request.resource.data.country.size() >= 1 && request.resource.data.country.size() <= 80 &&
+          request.resource.data.telephone is string &&
+          request.resource.data.telephone.matches('^\\+?[0-9\\-\\s()]{6,24}$') &&
+          request.resource.data.phoneStatus in ['unverified', 'unreachable_flagged'] &&
+          request.resource.data.updatedAt == request.time;
+        allow delete: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // ---------- Community Issues ----------
+    match /issues/{issueId} {
+      allow get: if isValidId(issueId) && (
+        resource.data.hiddenByModeration == false ||
+        isAdmin(resource.data.country) ||
+        (isSignedIn() && resource.data.reporterUid == request.auth.uid)
+      );
+      allow list: if resource.data.hiddenByModeration == false ||
+        isAdmin(resource.data.country) ||
+        (isSignedIn() && resource.data.reporterUid == request.auth.uid);
+
+      allow create: if isValidId(issueId) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll([
+          'id', 'reporterUid', 'reporterName', 'title', 'description', 'category',
+          'country', 'region', 'district', 'community', 'lat', 'lng', 'photoUrls',
+          'status', 'escalationTier', 'confirmationCount', 'flagCount',
+          'hiddenByModeration', 'weeklyUnansweredCount', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'reporterUid', 'reporterName', 'title', 'description', 'category',
+          'country', 'region', 'district', 'community', 'addressNote', 'digitalAddress',
+          'lat', 'lng', 'photoUrls', 'status', 'escalationTier', 'escalationReason',
+          'escalatedAt', 'confirmationCount', 'flagCount', 'hiddenByModeration',
+          'lastWeeklyPromptAt', 'weeklyUnansweredCount', 'likeCount', 'commentCount',
+          'lastCommentId', 'moderationStatus', 'moderationNote', 'moderatedByUid',
+          'moderatedAt', 'resolvedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidIssue(request.resource.data) &&
+        request.resource.data.id == issueId && (
+          (
+            request.resource.data.reporterUid == request.auth.uid &&
+            request.resource.data.status == 'unresolved' &&
+            request.resource.data.escalationTier == 'community' &&
+            request.resource.data.confirmationCount == 0 &&
+            request.resource.data.flagCount == 0 &&
+            request.resource.data.hiddenByModeration == false &&
+            request.resource.data.weeklyUnansweredCount == 0 &&
+            (!('likeCount' in request.resource.data) || request.resource.data.likeCount == 0) &&
+            (!('commentCount' in request.resource.data) || request.resource.data.commentCount == 0) &&
+            (!('moderationStatus' in request.resource.data) || request.resource.data.moderationStatus == 'none') &&
+            request.resource.data.createdAt == request.time &&
+            request.resource.data.updatedAt == request.time &&
+            existsAfter(/databases/$(database)/documents/issues/$(issueId)/privateContact/reporter)
+          ) || isAdmin('')
+        );
+
+      allow update: if isValidId(issueId) && isSignedIn() &&
+        isValidIssue(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.reporterUid == resource.data.reporterUid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time && (
+          isAdmin('') ||
+          (
+            isAdmin(resource.data.country) &&
+            request.resource.data.country == resource.data.country && (
+              (
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                  'hiddenByModeration', 'moderationStatus', 'moderationNote',
+                  'moderatedByUid', 'moderatedAt', 'status', 'resolvedAt', 'updatedAt'
+                ]) &&
+                (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['moderatedByUid']) ||
+                  request.resource.data.moderatedByUid == request.auth.uid) &&
+                (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['moderatedAt']) ||
+                  request.resource.data.moderatedAt == request.time)
+              ) ||
+              (
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'updatedAt']) &&
+                'commentCount' in resource.data && resource.data.commentCount >= 1 &&
+                request.resource.data.commentCount == resource.data.commentCount - 1
+              )
+            )
+          ) ||
+          (
+            request.resource.data.country == resource.data.country &&
+            request.resource.data.region == resource.data.region &&
+            request.resource.data.district == resource.data.district &&
+            request.resource.data.community == resource.data.community &&
+            request.resource.data.category == resource.data.category &&
+            request.resource.data.lat == resource.data.lat &&
+            request.resource.data.lng == resource.data.lng && (
+              (
+                isNotSuspended() && (
+                  (
+                    resource.data.hiddenByModeration == false &&
+                    resource.data.status == 'unresolved' &&
+                    request.auth.uid != resource.data.reporterUid &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmationCount', 'updatedAt']) &&
+                    request.resource.data.confirmationCount == resource.data.confirmationCount + 1 &&
+                    !exists(/databases/$(database)/documents/issues/$(issueId)/confirmations/$(request.auth.uid)) &&
+                    existsAfter(/databases/$(database)/documents/issues/$(issueId)/confirmations/$(request.auth.uid))
+                  ) ||
+                  (
+                    resource.data.hiddenByModeration == false &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'updatedAt']) && (
+                      (
+                        request.resource.data.likeCount == (('likeCount' in resource.data ? resource.data.likeCount : 0) + 1) &&
+                        !exists(/databases/$(database)/documents/issues/$(issueId)/likes/$(request.auth.uid)) &&
+                        existsAfter(/databases/$(database)/documents/issues/$(issueId)/likes/$(request.auth.uid))
+                      ) ||
+                      (
+                        'likeCount' in resource.data && resource.data.likeCount >= 1 &&
+                        request.resource.data.likeCount == resource.data.likeCount - 1 &&
+                        exists(/databases/$(database)/documents/issues/$(issueId)/likes/$(request.auth.uid)) &&
+                        !existsAfter(/databases/$(database)/documents/issues/$(issueId)/likes/$(request.auth.uid))
+                      )
+                    )
+                  ) ||
+                  (
+                    resource.data.hiddenByModeration == false &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'lastCommentId', 'updatedAt']) &&
+                    request.resource.data.lastCommentId is string &&
+                    request.resource.data.commentCount == (('commentCount' in resource.data ? resource.data.commentCount : 0) + 1) &&
+                    !exists(/databases/$(database)/documents/issues/$(issueId)/comments/$(request.resource.data.lastCommentId)) &&
+                    existsAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(request.resource.data.lastCommentId))
+                  ) ||
+                  (
+                    resource.data.hiddenByModeration == false &&
+                    resource.data.status == 'unresolved' &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['escalationTier', 'escalationReason', 'escalatedAt', 'updatedAt']) &&
+                    request.resource.data.escalationReason is string &&
+                    request.resource.data.escalationReason.size() >= 1 &&
+                    request.resource.data.escalationReason.size() <= 500 &&
+                    request.resource.data.escalatedAt == request.time && (
+                      (resource.data.escalationTier == 'community' && request.resource.data.escalationTier == 'district') ||
+                      (resource.data.escalationTier == 'district' && request.resource.data.escalationTier == 'regional') ||
+                      (resource.data.escalationTier == 'regional' && request.resource.data.escalationTier == 'national')
+                    ) && (
+                      (resource.data.confirmationCount >= 5 && request.time >= resource.data.createdAt + duration.value(14, 'd')) ||
+                      isLeaderForIssue(resource.data.country, resource.data.region, resource.data.district, resource.data.community)
+                    )
+                  ) ||
+                  (
+                    resource.data.hiddenByModeration == false &&
+                    request.auth.uid != resource.data.reporterUid &&
+                    request.resource.data.flagCount == resource.data.flagCount + 1 && (
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['flagCount', 'updatedAt']) ||
+                      (
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['flagCount', 'moderationStatus', 'updatedAt']) &&
+                        request.resource.data.moderationStatus == 'under_review' &&
+                        (!('moderationStatus' in resource.data) || resource.data.moderationStatus != 'action_taken')
+                      )
+                    ) &&
+                    !exists(/databases/$(database)/documents/issues/$(issueId)/flags/$(request.auth.uid)) &&
+                    existsAfter(/databases/$(database)/documents/issues/$(issueId)/flags/$(request.auth.uid))
+                  ) ||
+                  (
+                    request.auth.uid == resource.data.reporterUid &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoUrls', 'updatedAt']) &&
+                    request.resource.data.photoUrls.size() > resource.data.photoUrls.size() &&
+                    request.resource.data.photoUrls.hasAll(resource.data.photoUrls)
+                  ) ||
+                  (
+                    request.auth.uid == resource.data.reporterUid &&
+                    resource.data.status == 'unresolved' &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedAt', 'updatedAt']) &&
+                    request.resource.data.status == 'resolved' &&
+                    request.resource.data.resolvedAt == request.time
+                  )
+                )
+              ) ||
+              (
+                request.auth.uid == resource.data.reporterUid && (
+                  (
+                    resource.data.status == 'unresolved' &&
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastWeeklyPromptAt', 'weeklyUnansweredCount', 'updatedAt']) &&
+                    request.resource.data.lastWeeklyPromptAt == request.time &&
+                    request.resource.data.weeklyUnansweredCount is int &&
+                    request.resource.data.weeklyUnansweredCount >= 0 &&
+                    request.resource.data.weeklyUnansweredCount <= 100
+                  ) ||
+                  (
+                    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reporterName', 'updatedAt']) &&
+                    request.resource.data.reporterName == 'Former ECHO User'
+                  )
+                )
+              )
+            )
+          )
+        );
+
+      allow delete: if isValidId(issueId) && isSignedIn() && (
+        (resource.data.reporterUid == request.auth.uid && isNotSuspended()) ||
+        isAdmin(resource.data.country)
+      );
+
+      match /privateContact/reporter {
+        allow get: if isValidId(issueId) && isSignedIn() && (
+          resource.data.reporterUid == request.auth.uid ||
+          isAdmin(resource.data.country) ||
+          isActiveVerifiedLeader()
+        );
+        allow create: if isValidId(issueId) && isSignedIn() &&
+          request.resource.data.keys().hasAll(['issueId', 'reporterUid', 'telephone', 'country', 'region', 'district', 'community', 'phoneStatus', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['issueId', 'reporterUid', 'telephone', 'country', 'region', 'district', 'community', 'phoneStatus', 'updatedAt']) &&
+          request.resource.data.issueId == issueId &&
+          request.resource.data.telephone is string &&
+          request.resource.data.telephone.matches('^\\+?[0-9\\-\\s()]{6,24}$') &&
+          request.resource.data.phoneStatus == 'unverified' &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.reporterUid == request.resource.data.reporterUid &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.country == request.resource.data.country &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.region == request.resource.data.region &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.district == request.resource.data.district &&
+          getAfter(/databases/$(database)/documents/issues/$(issueId)).data.community == request.resource.data.community && (
+            (isNotSuspended() && request.resource.data.reporterUid == request.auth.uid && request.resource.data.updatedAt == request.time) ||
+            (isAdmin('') && request.resource.data.updatedAt is timestamp)
+          );
+        allow update: if isValidId(issueId) && isSignedIn() &&
+          request.resource.data.issueId == resource.data.issueId &&
+          request.resource.data.reporterUid == resource.data.reporterUid &&
+          request.resource.data.country == resource.data.country &&
+          request.resource.data.region == resource.data.region &&
+          request.resource.data.district == resource.data.district &&
+          request.resource.data.community == resource.data.community &&
+          request.resource.data.updatedAt == request.time && (
+            (
+              request.auth.uid == resource.data.reporterUid &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['telephone', 'phoneStatus', 'updatedAt']) &&
+              request.resource.data.telephone is string &&
+              request.resource.data.telephone.matches('^\\+?[0-9\\-\\s()]{6,24}$') &&
+              request.resource.data.phoneStatus in ['unverified', 'unreachable_flagged']
+            ) ||
+            (
+              isActiveVerifiedLeader() &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phoneStatus', 'updatedAt']) &&
+              request.resource.data.phoneStatus == 'unreachable_flagged'
+            ) ||
+            (
+              isAdmin(resource.data.country) &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phoneStatus', 'updatedAt']) &&
+              request.resource.data.phoneStatus in ['unverified', 'unreachable_flagged']
+            )
+          );
+        allow delete: if isValidId(issueId) && isSignedIn() && (
+          (resource.data.reporterUid == request.auth.uid && isNotSuspended()) ||
+          isAdmin(resource.data.country)
+        );
+      }
+    }
+
+    match /issues/{issueId}/confirmations/{uid} {
+      allow get: if isValidId(issueId) && isValidId(uid) && (
+        get(/databases/$(database)/documents/issues/$(issueId)).data.hiddenByModeration == false ||
+        isAdmin(get(/databases/$(database)/documents/issues/$(issueId)).data.country)
+      );
+      allow list: if resource.data.issueId == issueId && (
+        get(/databases/$(database)/documents/issues/$(issueId)).data.hiddenByModeration == false ||
+        isAdmin(get(/databases/$(database)/documents/issues/$(issueId)).data.country)
+      );
+      allow create: if isValidId(issueId) && isValidId(uid) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll(['uid', 'issueId', 'userName', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'issueId', 'userName', 'note', 'createdAt']) &&
+        uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.issueId == issueId &&
+        request.resource.data.userName is string && request.resource.data.userName.size() >= 1 && request.resource.data.userName.size() <= 100 &&
+        (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300)) &&
+        request.resource.data.createdAt == request.time &&
+        get(/databases/$(database)/documents/issues/$(issueId)).data.hiddenByModeration == false &&
+        get(/databases/$(database)/documents/issues/$(issueId)).data.status == 'unresolved' &&
+        get(/databases/$(database)/documents/issues/$(issueId)).data.reporterUid != request.auth.uid &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)).data.confirmationCount ==
+          get(/databases/$(database)/documents/issues/$(issueId)).data.confirmationCount + 1;
+    }
+
+    match /issues/{issueId}/flags/{uid} {
+      allow get: if isValidId(issueId) && isValidId(uid) && isSignedIn() &&
+        (request.auth.uid == uid || (resource != null && isAdmin(resource.data.country)));
+      allow list: if isSignedIn() && resource.data.issueId == issueId && isAdmin(resource.data.country);
+      allow create: if isValidId(issueId) && isValidId(uid) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll(['uid', 'issueId', 'country', 'reason', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'issueId', 'country', 'reason', 'details', 'createdAt']) &&
+        uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.issueId == issueId &&
+        request.resource.data.country == get(/databases/$(database)/documents/issues/$(issueId)).data.country &&
+        request.resource.data.reason in [
+          'False or Misleading Information', 'Duplicate Report', 'Abusive or Offensive Content',
+          'Off-Topic / Private Household Issue', 'Spam',
+          'Private or Household Issue', 'Offensive Content', 'False Information'
+        ] &&
+        (!('details' in request.resource.data) || (request.resource.data.details is string && request.resource.data.details.size() <= 400)) &&
+        request.resource.data.createdAt == request.time &&
+        get(/databases/$(database)/documents/issues/$(issueId)).data.hiddenByModeration == false &&
+        get(/databases/$(database)/documents/issues/$(issueId)).data.reporterUid != request.auth.uid &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)).data.flagCount ==
+          get(/databases/$(database)/documents/issues/$(issueId)).data.flagCount + 1;
+    }
+
+    match /issues/{issueId}/likes/{uid} {
+      allow get: if isValidId(issueId) && isValidId(uid) && isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdmin(get(/databases/$(database)/documents/issues/$(issueId)).data.country)
+      );
+      allow list: if isSignedIn() && resource.data.issueId == issueId &&
+        isAdmin(get(/databases/$(database)/documents/issues/$(issueId)).data.country);
+      allow create: if isValidId(issueId) && isValidId(uid) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll(['uid', 'issueId', 'userName', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'issueId', 'userName', 'createdAt']) &&
+        uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.issueId == issueId &&
+        request.resource.data.userName is string && request.resource.data.userName.size() >= 1 && request.resource.data.userName.size() <= 100 &&
+        request.resource.data.createdAt == request.time &&
+        get(/databases/$(database)/documents/issues/$(issueId)).data.hiddenByModeration == false &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)).data.likeCount ==
+          (('likeCount' in get(/databases/$(database)/documents/issues/$(issueId)).data
+            ? get(/databases/$(database)/documents/issues/$(issueId)).data.likeCount
+            : 0) + 1);
+      allow delete: if isValidId(issueId) && isValidId(uid) && isSignedIn() && isNotSuspended() &&
+        uid == request.auth.uid &&
+        'likeCount' in get(/databases/$(database)/documents/issues/$(issueId)).data &&
+        get(/databases/$(database)/documents/issues/$(issueId)).data.likeCount >= 1 &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)).data.likeCount ==
+          get(/databases/$(database)/documents/issues/$(issueId)).data.likeCount - 1;
+    }
+
+    match /issues/{issueId}/comments/{commentId} {
+      allow get: if isValidId(issueId) && isValidId(commentId) && (
+        resource.data.removedByModeration == false || (
+          isSignedIn() && (
+            resource.data.authorUid == request.auth.uid ||
+            isAdmin(get(/databases/$(database)/documents/issues/$(issueId)).data.country)
+          )
+        )
+      );
+      allow list: if resource.data.issueId == issueId && (
+        resource.data.removedByModeration == false ||
+        isAdmin(get(/databases/$(database)/documents/issues/$(issueId)).data.country)
+      );
+      allow create: if isValidId(issueId) && isValidId(commentId) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll([
+          'id', 'issueId', 'authorUid', 'authorName', 'body',
+          'likeCount', 'flagCount', 'removedByModeration', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'issueId', 'authorUid', 'authorName', 'authorAvatarUrl', 'body', 'parentCommentId',
+          'replyToAuthorName', 'likeCount', 'flagCount', 'removedByModeration',
+          'moderationReason', 'moderatedByUid', 'moderatedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidComment(request.resource.data) &&
+        request.resource.data.id == commentId &&
+        request.resource.data.issueId == issueId &&
+        request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.likeCount == 0 &&
+        request.resource.data.flagCount == 0 &&
+        request.resource.data.removedByModeration == false &&
+        !('moderationReason' in request.resource.data) &&
+        !('moderatedByUid' in request.resource.data) &&
+        !('moderatedAt' in request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        get(/databases/$(database)/documents/issues/$(issueId)).data.hiddenByModeration == false &&
+        (
+          !('parentCommentId' in request.resource.data) ||
+          request.resource.data.parentCommentId == null ||
+          (
+            isValidId(request.resource.data.parentCommentId) &&
+            get(/databases/$(database)/documents/issues/$(issueId)/comments/$(request.resource.data.parentCommentId)).data.removedByModeration == false
+          )
+        ) &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)).data.lastCommentId == commentId &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)).data.commentCount ==
+          (('commentCount' in get(/databases/$(database)/documents/issues/$(issueId)).data
+            ? get(/databases/$(database)/documents/issues/$(issueId)).data.commentCount
+            : 0) + 1);
+
+      allow update: if isValidId(issueId) && isValidId(commentId) && isSignedIn() &&
+        isValidComment(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.issueId == resource.data.issueId &&
+        request.resource.data.authorUid == resource.data.authorUid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time && (
+          (
+            isAdmin(get(/databases/$(database)/documents/issues/$(issueId)).data.country) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'removedByModeration', 'moderationReason', 'moderatedByUid', 'moderatedAt', 'updatedAt'
+            ]) &&
+            request.resource.data.removedByModeration == true &&
+            'moderationReason' in request.resource.data && request.resource.data.moderationReason.size() >= 1 &&
+            request.resource.data.moderatedByUid == request.auth.uid &&
+            request.resource.data.moderatedAt == request.time
+          ) ||
+          (
+            isNotSuspended() &&
+            resource.data.removedByModeration == false && (
+              (
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount', 'updatedAt']) && (
+                  (
+                    request.resource.data.likeCount == resource.data.likeCount + 1 &&
+                    !exists(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)/likes/$(request.auth.uid)) &&
+                    existsAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)/likes/$(request.auth.uid))
+                  ) ||
+                  (
+                    resource.data.likeCount >= 1 &&
+                    request.resource.data.likeCount == resource.data.likeCount - 1 &&
+                    exists(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)/likes/$(request.auth.uid)) &&
+                    !existsAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)/likes/$(request.auth.uid))
+                  )
+                )
+              ) ||
+              (
+                request.auth.uid != resource.data.authorUid &&
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly(['flagCount', 'updatedAt']) &&
+                request.resource.data.flagCount == resource.data.flagCount + 1 &&
+                !exists(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)/flags/$(request.auth.uid)) &&
+                existsAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)/flags/$(request.auth.uid))
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /issues/{issueId}/comments/{commentId}/likes/{uid} {
+      allow get: if isValidId(issueId) && isValidId(commentId) && isValidId(uid) && isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdmin(get(/databases/$(database)/documents/issues/$(issueId)).data.country)
+      );
+      allow list: if isSignedIn() && resource.data.commentId == commentId &&
+        isAdmin(get(/databases/$(database)/documents/issues/$(issueId)).data.country);
+      allow create: if isValidId(issueId) && isValidId(commentId) && isValidId(uid) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll(['uid', 'issueId', 'commentId', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'issueId', 'commentId', 'createdAt']) &&
+        uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.issueId == issueId &&
+        request.resource.data.commentId == commentId &&
+        request.resource.data.createdAt == request.time &&
+        get(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.removedByModeration == false &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.likeCount ==
+          get(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.likeCount + 1;
+      allow delete: if isValidId(issueId) && isValidId(commentId) && isValidId(uid) && isSignedIn() && isNotSuspended() &&
+        uid == request.auth.uid &&
+        get(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.likeCount >= 1 &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.likeCount ==
+          get(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.likeCount - 1;
+    }
+
+    match /issues/{issueId}/comments/{commentId}/flags/{uid} {
+      allow get: if isValidId(issueId) && isValidId(commentId) && isValidId(uid) && isSignedIn() &&
+        (request.auth.uid == uid || (resource != null && isAdmin(resource.data.country)));
+      allow list: if isSignedIn() && resource.data.commentId == commentId && isAdmin(resource.data.country);
+      allow create: if isValidId(issueId) && isValidId(commentId) && isValidId(uid) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll(['uid', 'issueId', 'commentId', 'country', 'reason', 'createdAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'issueId', 'commentId', 'country', 'reason', 'details', 'createdAt']) &&
+        uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        request.resource.data.issueId == issueId &&
+        request.resource.data.commentId == commentId &&
+        request.resource.data.country == get(/databases/$(database)/documents/issues/$(issueId)).data.country &&
+        request.resource.data.reason in [
+          'Abusive or Offensive Content', 'Harassment or Threats',
+          'False or Misleading Information', 'Spam or Promotional Content', 'Off-Topic Content'
+        ] &&
+        (!('details' in request.resource.data) || (request.resource.data.details is string && request.resource.data.details.size() <= 400)) &&
+        request.resource.data.createdAt == request.time &&
+        get(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.removedByModeration == false &&
+        get(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.authorUid != request.auth.uid &&
+        getAfter(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.flagCount ==
+          get(/databases/$(database)/documents/issues/$(issueId)/comments/$(commentId)).data.flagCount + 1;
+    }
+
+    // ---------- Moderation Reports Queue (History Preserved) ----------
+    match /moderationReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() &&
+        (resource.data.reporterUid == request.auth.uid || isAdmin(resource.data.country));
+      allow list: if isSignedIn() && isAdmin(resource.data.country);
+      allow create: if isValidId(reportId) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll([
+          'id', 'targetType', 'issueId', 'issueTitle', 'targetAuthorUid', 'targetAuthorName',
+          'country', 'reporterUid', 'reporterName', 'reason', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'targetType', 'issueId', 'issueTitle', 'commentId', 'commentExcerpt',
+          'targetAuthorUid', 'targetAuthorName', 'country', 'reporterUid', 'reporterName',
+          'reason', 'details', 'status', 'reviewedByUid', 'reviewedByName', 'moderationNote',
+          'reviewedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidModerationReport(request.resource.data) &&
+        request.resource.data.id == reportId &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.country == request.resource.data.country && (
+          (
+            request.resource.data.reporterUid == request.auth.uid &&
+            request.resource.data.status == 'pending' &&
+            !('reviewedByUid' in request.resource.data) &&
+            !('reviewedByName' in request.resource.data) &&
+            !('moderationNote' in request.resource.data) &&
+            !('reviewedAt' in request.resource.data) && (
+              (
+                request.resource.data.targetType == 'issue' &&
+                request.resource.data.targetAuthorUid == get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.reporterUid &&
+                existsAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/flags/$(request.auth.uid))
+              ) ||
+              (
+                request.resource.data.targetType == 'comment' &&
+                'commentId' in request.resource.data && isValidId(request.resource.data.commentId) &&
+                get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)).data.removedByModeration == false &&
+                request.resource.data.targetAuthorUid == get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)).data.authorUid &&
+                existsAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)/flags/$(request.auth.uid))
+              )
+            )
+          ) || isAdmin(request.resource.data.country)
+        );
+      allow update: if isValidId(reportId) && isSignedIn() &&
+        isValidModerationReport(request.resource.data) &&
+        isAdmin(resource.data.country) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.targetType == resource.data.targetType &&
+        request.resource.data.issueId == resource.data.issueId &&
+        request.resource.data.targetAuthorUid == resource.data.targetAuthorUid &&
+        request.resource.data.reporterUid == resource.data.reporterUid &&
+        request.resource.data.country == resource.data.country &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedByUid', 'reviewedByName', 'moderationNote', 'reviewedAt', 'updatedAt'
+        ]) &&
+        request.resource.data.reviewedByUid == request.auth.uid &&
+        request.resource.data.reviewedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ---------- Leader Applications & Directory ----------
+    match /leaderApplications/{appId} {
+      allow get: if isValidId(appId) && isSignedIn() &&
+        (resource.data.applicantUid == request.auth.uid || isAdmin(resource.data.country));
+      allow list: if isSignedIn() && (resource.data.applicantUid == request.auth.uid || isAdmin(resource.data.country));
+      allow create: if isValidId(appId) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll([
+          'id', 'applicantUid', 'applicantName', 'leadershipTitle', 'tier',
+          'country', 'areaOfResponsibility', 'evidenceSummary', 'evidenceFileUrls',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'applicantUid', 'applicantName', 'leadershipTitle', 'tier',
+          'country', 'areaOfResponsibility', 'institution', 'evidenceSummary',
+          'evidenceFileUrls', 'status', 'reviewingAdminUid', 'reviewingAdminName',
+          'reviewNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidLeaderApp(request.resource.data) &&
+        request.resource.data.id == appId && (
+          (
+            request.resource.data.applicantUid == request.auth.uid &&
+            request.resource.data.status == 'pending' &&
+            !('reviewingAdminUid' in request.resource.data) &&
+            !('reviewingAdminName' in request.resource.data) &&
+            !('reviewNote' in request.resource.data) &&
+            request.resource.data.createdAt == request.time &&
+            request.resource.data.updatedAt == request.time
+          ) || isAdmin('')
+        );
+      allow update: if isValidId(appId) && isSignedIn() &&
+        isValidLeaderApp(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.applicantUid == resource.data.applicantUid &&
+        request.resource.data.country == resource.data.country &&
+        request.resource.data.tier == resource.data.tier &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time && (
+          (
+            isAdmin(resource.data.country) &&
+            (isAdmin('') || request.auth.uid != resource.data.applicantUid) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status', 'reviewingAdminUid', 'reviewingAdminName', 'reviewNote', 'updatedAt'
+            ]) &&
+            request.resource.data.reviewingAdminUid == request.auth.uid
+          ) ||
+          (
+            isNotSuspended() &&
+            request.auth.uid == resource.data.applicantUid &&
+            resource.data.status in ['pending', 'more_info'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'leadershipTitle', 'areaOfResponsibility',
+              'institution', 'evidenceSummary', 'evidenceFileUrls', 'status', 'updatedAt'
+            ]) &&
+            request.resource.data.status == 'pending' &&
+            getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.leaderStatus == 'pending'
+          )
+        );
+    }
+
+    match /verifiedLeaders/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() &&
+        (resource.data.active == true || request.auth.uid == uid || isAdmin(resource.data.country));
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin(resource.data.country));
+      allow create: if isValidId(uid) && isSignedIn() &&
+        (isAdmin('') || request.auth.uid != uid) &&
+        request.resource.data.keys().hasAll([
+          'uid', 'displayName', 'leadershipTitle', 'tier', 'country',
+          'areaOfResponsibility', 'active', 'verifiedByUid', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'leadershipTitle', 'tier', 'country',
+          'areaOfResponsibility', 'institution', 'active', 'verifiedByUid', 'updatedAt'
+        ]) &&
+        request.resource.data.uid == uid &&
+        request.resource.data.displayName is string && request.resource.data.displayName.size() >= 1 && request.resource.data.displayName.size() <= 100 &&
+        request.resource.data.leadershipTitle is string && request.resource.data.leadershipTitle.size() >= 2 && request.resource.data.leadershipTitle.size() <= 100 &&
+        request.resource.data.tier in ['community', 'district', 'regional', 'national'] &&
+        request.resource.data.country is string && request.resource.data.country.size() >= 1 && request.resource.data.country.size() <= 80 &&
+        request.resource.data.areaOfResponsibility is string && request.resource.data.areaOfResponsibility.size() >= 2 && request.resource.data.areaOfResponsibility.size() <= 120 &&
+        (!('institution' in request.resource.data) || (request.resource.data.institution is string && request.resource.data.institution.size() <= 120)) &&
+        request.resource.data.active is bool &&
+        request.resource.data.verifiedByUid == request.auth.uid &&
+        request.resource.data.updatedAt == request.time &&
+        isAdmin(request.resource.data.country);
+      allow update: if isValidId(uid) && isSignedIn() &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.updatedAt == request.time && (
+          (
+            (isAdmin('') || request.auth.uid != uid) &&
+            isAdmin(resource.data.country) &&
+            isAdmin(request.resource.data.country) &&
+            request.resource.data.displayName is string && request.resource.data.displayName.size() >= 1 && request.resource.data.displayName.size() <= 100 &&
+            request.resource.data.leadershipTitle is string && request.resource.data.leadershipTitle.size() >= 2 && request.resource.data.leadershipTitle.size() <= 100 &&
+            request.resource.data.tier in ['community', 'district', 'regional', 'national'] &&
+            request.resource.data.country is string && request.resource.data.country.size() >= 1 && request.resource.data.country.size() <= 80 &&
+            request.resource.data.areaOfResponsibility is string && request.resource.data.areaOfResponsibility.size() >= 2 && request.resource.data.areaOfResponsibility.size() <= 120 &&
+            (!('institution' in request.resource.data) || (request.resource.data.institution is string && request.resource.data.institution.size() <= 120)) &&
+            request.resource.data.active is bool &&
+            request.resource.data.verifiedByUid == request.auth.uid
+          ) ||
+          (
+            request.auth.uid == uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'updatedAt']) &&
+            request.resource.data.active == false
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin('');
+    }
+
+    // ---------- Admins & Invites (Global Admin Authority & Atomic Invite Acceptance) ----------
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin(''));
+      allow list: if isAdmin('');
+      allow create: if isValidId(uid) && isSignedIn() &&
+        request.resource.data.keys().hasAll(['uid', 'email', 'name', 'role', 'assignedCountry', 'active', 'appointedByUid', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'role', 'assignedCountry', 'active', 'appointedByUid', 'inviteId', 'createdAt', 'updatedAt']) &&
+        isValidAdminRecord(request.resource.data) &&
+        request.resource.data.uid == uid &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time && (
+          isAdmin('') ||
+          (
+            isNotSuspended() &&
+            request.auth.uid == uid &&
+            request.resource.data.role == 'country_admin' &&
+            'email' in request.auth.token &&
+            request.resource.data.email == request.auth.token.email.lower() &&
+            request.resource.data.active == true &&
+            'inviteId' in request.resource.data && isValidId(request.resource.data.inviteId) &&
+            exists(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)) &&
+            get(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.status == 'pending' &&
+            get(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.role == 'country_admin' &&
+            get(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.email == request.auth.token.email.lower() &&
+            get(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.email == request.resource.data.email &&
+            get(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.name == request.resource.data.name &&
+            get(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.assignedCountry == request.resource.data.assignedCountry &&
+            get(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.invitedByUid == request.resource.data.appointedByUid &&
+            getAfter(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.status == 'accepted' &&
+            getAfter(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.acceptedByUid == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/adminInvites/$(request.resource.data.inviteId)).data.acceptedAt == request.time
+          )
+        );
+      allow update: if isValidId(uid) && isAdmin('') &&
+        isValidAdminRecord(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.appointedByUid == resource.data.appointedByUid &&
+        (!('inviteId' in resource.data) || request.resource.data.inviteId == resource.data.inviteId) &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'active', 'role', 'assignedCountry', 'name', 'updatedAt'
+        ]) &&
+        (
+          request.auth.uid != uid ||
+          (request.resource.data.active == true && request.resource.data.role == resource.data.role)
+        );
+      allow delete: if isValidId(uid) && isAdmin('') &&
+        request.auth.uid != uid &&
+        resource.data.role != 'global_admin';
+    }
+
+    match /adminInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && isSignedIn() &&
+        (isAdmin('') || ('email' in request.auth.token && resource.data.email == request.auth.token.email.lower()));
+      allow list: if isSignedIn() &&
+        (isAdmin('') || ('email' in request.auth.token && resource.data.email == request.auth.token.email));
+      allow create: if isValidId(inviteId) && isAdmin('') &&
+        request.resource.data.keys().hasAll(['id', 'email', 'name', 'role', 'assignedCountry', 'status', 'invitedByUid', 'createdAt', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'email', 'name', 'role', 'assignedCountry', 'status', 'invitedByUid', 'createdAt', 'updatedAt']) &&
+        isValidAdminInvite(request.resource.data) &&
+        request.resource.data.id == inviteId &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.invitedByUid == request.auth.uid && (
+          (request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time) ||
+          ('email' in request.auth.token && request.auth.token.email.lower() == 'ainooj70@gmail.com' && request.resource.data.createdAt is timestamp && request.resource.data.updatedAt is timestamp)
+        );
+      allow update: if isValidId(inviteId) && isSignedIn() &&
+        isValidAdminInvite(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.email == resource.data.email &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.invitedByUid == resource.data.invitedByUid &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time && (
+          (
+            isAdmin('') &&
+            resource.data.status == 'pending' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'assignedCountry', 'name', 'updatedAt']) &&
+            request.resource.data.status in ['pending', 'revoked']
+          ) ||
+          (
+            isNotSuspended() &&
+            !exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+            'email' in request.auth.token &&
+            resource.data.email == request.auth.token.email.lower() &&
+            resource.data.status == 'pending' &&
+            resource.data.role == 'country_admin' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedByUid', 'acceptedAt', 'updatedAt']) &&
+            request.resource.data.status == 'accepted' &&
+            request.resource.data.acceptedByUid == request.auth.uid &&
+            request.resource.data.acceptedAt == request.time &&
+            existsAfter(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+            getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.uid == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.email == resource.data.email &&
+            getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'country_admin' &&
+            getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+            getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.assignedCountry == resource.data.assignedCountry &&
+            getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.appointedByUid == resource.data.invitedByUid &&
+            getAfter(/databases/$(database)/documents/admins/$(request.auth.uid)).data.inviteId == inviteId
+          )
+        );
+      allow delete: if isValidId(inviteId) && isAdmin('');
+    }
+
+    // ---------- Notifications (Strict Trigger & Recipient Validation) ----------
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && isSignedIn() && (resource.data.recipientUid == request.auth.uid || isAdmin(''));
+      allow list: if isSignedIn() && (resource.data.recipientUid == request.auth.uid || isAdmin(''));
+
+      allow create: if isValidId(notifId) && isSignedIn() &&
+        request.resource.data.keys().hasAll(['id', 'recipientUid', 'type', 'title', 'body', 'read', 'createdAt']) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'recipientUid', 'type', 'title', 'body', 'issueId',
+          'commentId', 'parentCommentId', 'read', 'actionTaken', 'createdAt'
+        ]) &&
+        request.resource.data.id == notifId &&
+        isValidId(request.resource.data.recipientUid) &&
+        request.resource.data.title is string && request.resource.data.title.size() >= 2 && request.resource.data.title.size() <= 140 &&
+        request.resource.data.body is string && request.resource.data.body.size() >= 2 && request.resource.data.body.size() <= 600 &&
+        request.resource.data.read == false &&
+        !('actionTaken' in request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.type in [
+          'weekly_check', 'issue_local', 'issue_escalated', 'issue_confirmed',
+          'issue_resolved', 'issue_comment', 'comment_reply', 'moderation_action',
+          'leader_verification', 'admin_invite', 'phone_flagged', 'system'
+        ] && (
+          isAdmin('') ||
+          (
+            request.resource.data.type == 'moderation_action' &&
+            'issueId' in request.resource.data && isValidId(request.resource.data.issueId) &&
+            isAdmin(get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.country) &&
+            (
+              request.resource.data.recipientUid == get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.reporterUid ||
+              (
+                'commentId' in request.resource.data && isValidId(request.resource.data.commentId) &&
+                request.resource.data.recipientUid == get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)).data.authorUid &&
+                getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)).data.removedByModeration == true
+              )
+            )
+          ) ||
+          (
+            request.resource.data.type == 'leader_verification' &&
+            isNotSuspended() &&
+            request.auth.uid != request.resource.data.recipientUid &&
+            exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true &&
+            get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'country_admin' &&
+            getAfter(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)).data.leaderCountry ==
+              get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.assignedCountry &&
+            getAfter(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)).data.updatedAt == request.time
+          ) ||
+          (
+            request.resource.data.recipientUid == request.auth.uid &&
+            request.resource.data.type == 'weekly_check' &&
+            'issueId' in request.resource.data && isValidId(request.resource.data.issueId) &&
+            get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.reporterUid == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.lastWeeklyPromptAt == request.time
+          ) ||
+          (
+            isNotSuspended() &&
+            request.resource.data.recipientUid != request.auth.uid &&
+            'issueId' in request.resource.data && isValidId(request.resource.data.issueId) && (
+              (
+                request.resource.data.type == 'issue_local' &&
+                notifId == 'loc_' + request.resource.data.issueId + '_' + request.resource.data.recipientUid &&
+                get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.reporterUid == request.auth.uid &&
+                get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.active == true &&
+                get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.tier != 'national' &&
+                get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.country ==
+                  get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.country
+              ) ||
+              (
+                request.resource.data.type == 'issue_escalated' &&
+                get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.escalationTier != 'community' &&
+                get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.escalatedAt != null &&
+                notifId == 'esc_' + request.resource.data.issueId + '_' + get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.escalationTier + '_' + request.resource.data.recipientUid &&
+                get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.active == true &&
+                get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.country ==
+                  get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.country &&
+                get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.tier ==
+                  get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.escalationTier
+              ) ||
+              (
+                request.resource.data.type == 'phone_flagged' &&
+                request.resource.data.recipientUid == get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.reporterUid &&
+                isActiveVerifiedLeader() &&
+                getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/privateContact/reporter).data.phoneStatus == 'unreachable_flagged' &&
+                getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/privateContact/reporter).data.updatedAt == request.time
+              ) ||
+              (
+                request.resource.data.type == 'issue_confirmed' &&
+                notifId == 'conf_' + request.resource.data.issueId + '_' + request.auth.uid &&
+                request.resource.data.recipientUid == get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.reporterUid &&
+                getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/confirmations/$(request.auth.uid)).data.createdAt == request.time
+              ) ||
+              (
+                request.resource.data.type == 'issue_resolved' &&
+                notifId == 'res_' + request.resource.data.issueId + '_' + request.resource.data.recipientUid &&
+                get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.reporterUid == request.auth.uid &&
+                get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.status == 'resolved' &&
+                exists(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/confirmations/$(request.resource.data.recipientUid))
+              ) ||
+              (
+                request.resource.data.type == 'issue_comment' &&
+                'commentId' in request.resource.data && isValidId(request.resource.data.commentId) &&
+                notifId == 'cmt_' + request.resource.data.commentId + '_' + request.resource.data.recipientUid &&
+                request.resource.data.recipientUid == get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.reporterUid &&
+                getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid &&
+                getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)).data.createdAt == request.time
+              ) ||
+              (
+                request.resource.data.type == 'comment_reply' &&
+                'commentId' in request.resource.data && isValidId(request.resource.data.commentId) &&
+                'parentCommentId' in request.resource.data && isValidId(request.resource.data.parentCommentId) &&
+                notifId == 'rep_' + request.resource.data.commentId + '_' + request.resource.data.recipientUid &&
+                request.resource.data.recipientUid == get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.parentCommentId)).data.authorUid &&
+                getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid &&
+                getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)).data.parentCommentId == request.resource.data.parentCommentId &&
+                getAfter(/databases/$(database)/documents/issues/$(request.resource.data.issueId)/comments/$(request.resource.data.commentId)).data.createdAt == request.time
+              )
+            )
+          )
+        );
+
+      allow update: if isValidId(notifId) && isSignedIn() &&
+        resource.data.recipientUid == request.auth.uid &&
+        request.resource.data.recipientUid == resource.data.recipientUid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'actionTaken']) &&
+        request.resource.data.read is bool &&
+        (
+          !('actionTaken' in request.resource.data) ||
+          (
+            resource.data.type == 'weekly_check' &&
+            request.resource.data.actionTaken in ['yes_resolved', 'still_unresolved', 'not_sure'] &&
+            (!('actionTaken' in resource.data) || request.resource.data.actionTaken == resource.data.actionTaken)
+          )
+        );
+      allow delete: if isValidId(notifId) && isSignedIn() && resource.data.recipientUid == request.auth.uid;
+    }
+
+    // ---------- Contact Access Audit Logs (Immutable Audit Trail) ----------
+    match /contactAccessLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && isAdmin(resource.data.country);
+      allow list: if isSignedIn() && isAdmin(resource.data.country);
+      allow create: if isValidId(logId) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll(['id', 'issueId', 'leaderUid', 'leaderName', 'country', 'accessedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'issueId', 'leaderUid', 'leaderName', 'country', 'accessedAt']) &&
+        request.resource.data.id == logId &&
+        isValidId(request.resource.data.issueId) &&
+        request.resource.data.leaderUid == request.auth.uid &&
+        request.resource.data.leaderName is string && request.resource.data.leaderName.size() >= 1 && request.resource.data.leaderName.size() <= 100 &&
+        request.resource.data.accessedAt == request.time &&
+        exists(/databases/$(database)/documents/issues/$(request.resource.data.issueId)) &&
+        get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.country == request.resource.data.country &&
+        isActiveVerifiedLeader();
+      allow update, delete: if false;
+    }
+
+    // ---------- ECHO AI Agent Audit Logs (Immutable, Non-PII Trail) ----------
+    match /aiAuditLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (
+        resource.data.actorUid == request.auth.uid ||
+        isAdmin(resource.data.country == 'ALL' ? '' : resource.data.country)
+      );
+      allow list: if isSignedIn() && (
+        resource.data.actorUid == request.auth.uid ||
+        isAdmin(resource.data.country == 'ALL' ? '' : resource.data.country)
+      );
+      allow create: if isValidId(logId) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll([
+          'id', 'actorUid', 'actorRole', 'action', 'country',
+          'scopeLabel', 'toolSummary', 'status', 'createdAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'actorUid', 'actorRole', 'action', 'country',
+          'scopeLabel', 'toolSummary', 'status', 'createdAt'
+        ]) &&
+        request.resource.data.id == logId &&
+        request.resource.data.actorUid == request.auth.uid &&
+        request.resource.data.actorRole in ['verified_leader', 'country_admin', 'global_admin'] &&
+        request.resource.data.action is string && request.resource.data.action.size() >= 2 && request.resource.data.action.size() <= 80 &&
+        request.resource.data.country is string && request.resource.data.country.size() >= 2 && request.resource.data.country.size() <= 80 &&
+        request.resource.data.scopeLabel is string && request.resource.data.scopeLabel.size() >= 2 && request.resource.data.scopeLabel.size() <= 140 &&
+        request.resource.data.toolSummary is string && request.resource.data.toolSummary.size() <= 240 &&
+        request.resource.data.status in ['allowed', 'denied', 'error'] &&
+        request.resource.data.createdAt == request.time && (
+          (request.resource.data.actorRole == 'global_admin' && isAdmin('')) ||
+          (request.resource.data.actorRole == 'country_admin' && request.resource.data.country != 'ALL' && isAdmin(request.resource.data.country)) ||
+          (
+            request.resource.data.actorRole == 'verified_leader' &&
+            request.resource.data.country != 'ALL' &&
+            isActiveVerifiedLeader() &&
+            get(/databases/$(database)/documents/verifiedLeaders/$(request.auth.uid)).data.country == request.resource.data.country
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    // ---------- Persistent Media Uploads (Immutable, Keyed by Unguessable ID) ----------
+    function isValidMediaUpload(d) {
+      return d.id is string && isValidId(d.id) &&
+        d.uploaderUid is string && isValidId(d.uploaderUid) &&
+        d.mimeType in ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] &&
+        d.sizeBytes is number && d.sizeBytes >= 1 && d.sizeBytes <= 700000 &&
+        d.dataBase64 is string && d.dataBase64.size() >= 4 && d.dataBase64.size() <= 940000;
+    }
+
+    match /mediaUploads/{mediaId} {
+      allow get: if isValidId(mediaId);
+      allow list: if false;
+      allow create: if isValidId(mediaId) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll([
+          'id', 'uploaderUid', 'mimeType', 'sizeBytes', 'dataBase64', 'createdAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'id', 'uploaderUid', 'mimeType', 'sizeBytes', 'dataBase64', 'createdAt'
+        ]) &&
+        isValidMediaUpload(request.resource.data) &&
+        request.resource.data.id == mediaId &&
+        request.resource.data.uploaderUid == request.auth.uid &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

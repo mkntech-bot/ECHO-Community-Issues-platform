@@ -1,0 +1,872 @@
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {Bell, ChevronDown, LogOut, Menu, Moon, Plus, ShieldCheck, Sparkles, Sun, User, UserCheck} from 'lucide-react';
+import {onAuthStateChanged, signOut, type User as FirebaseUser} from 'firebase/auth';
+import {collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, where} from 'firebase/firestore';
+import {
+  auth,
+  db,
+  handleFirestoreError,
+  OperationType,
+  testConnection,
+} from './lib/firebase';
+import {
+  type AdminInvite,
+  type AdminRecord,
+  type AppNotification,
+  type CommunityIssue,
+  type LeaderApplication,
+  type ModerationReport,
+  TIER_LABELS,
+  type UserPrivateContact,
+  type UserProfile,
+  type VerifiedLeaderDirectory,
+} from './lib/echoTypes';
+import {isIssueVisibleOnActiveMap, timestampToMs} from './lib/echoLogic';
+import {
+  ensureOverdueWeeklyCheckNotifications,
+  fetchModerationReports,
+  fetchMyAdminRecord,
+  fetchUserPrivateContact,
+  fetchUserProfile,
+} from './lib/echoService';
+import {ErrorBoundary} from './components/ErrorBoundary';
+import {CommunityMap} from './components/CommunityMap';
+import {IssueDetailsDrawer} from './components/IssueDetailsDrawer';
+import {ReportIssueModal} from './components/ReportIssueModal';
+import {AuthOnboardingModal} from './components/AuthOnboardingModal';
+import {IssueHistoryView} from './components/IssueHistoryView';
+import {NotificationsView} from './components/NotificationsView';
+import {AccountLeaderView} from './components/AccountLeaderView';
+import {AdminVerificationView} from './components/AdminVerificationView';
+import {MobileNavDrawer, type EchoTab} from './components/MobileNavDrawer';
+import {EchoSplashScreen} from './components/EchoSplashScreen';
+import {EchoWordmark} from './components/EchoWordmark';
+import {UserAvatar} from './components/UserAvatar';
+import {WhatsAppChannelButton} from './components/WhatsAppChannelButton';
+import {EchoAssistantDrawer} from './components/EchoAssistantDrawer';
+
+type ActiveTab = EchoTab;
+
+function EchoWorkspace() {
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [privateContact, setPrivateContact] = useState<UserPrivateContact | null>(null);
+  const [myLeaderDir, setMyLeaderDir] = useState<VerifiedLeaderDirectory | null>(null);
+  const [adminRecord, setAdminRecord] = useState<AdminRecord | null>(null);
+
+  const [issues, setIssues] = useState<CommunityIssue[]>([]);
+  const [issuesLoaded, setIssuesLoaded] = useState(false);
+  const [minSplashElapsed, setMinSplashElapsed] = useState(false);
+  const [splashExiting, setSplashExiting] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
+  const [hiddenIssues, setHiddenIssues] = useState<CommunityIssue[]>([]);
+  const hiddenIssuesRef = useRef<CommunityIssue[]>([]);
+  hiddenIssuesRef.current = hiddenIssues;
+
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [notifLimit, setNotifLimit] = useState(100);
+  const [myApplications, setMyApplications] = useState<LeaderApplication[]>([]);
+  const [adminApplications, setAdminApplications] = useState<LeaderApplication[]>([]);
+  const [moderationReports, setModerationReports] = useState<ModerationReport[]>([]);
+  const [pendingInvites, setPendingInvites] = useState<AdminInvite[]>([]);
+  const [allAdmins, setAllAdmins] = useState<AdminRecord[]>([]);
+  const [allInvites, setAllInvites] = useState<AdminInvite[]>([]);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('map');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const [selectedIssue, setSelectedIssue] = useState<CommunityIssue | null>(null);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem('echo_theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('echo_theme', theme);
+    } catch {
+      // Ignore storage failures
+    }
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setAccountMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  // Auth / Onboarding modal state
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authPromptReason, setAuthPromptReason] = useState<string | null>(null);
+
+  // Issue reporting & map pin-picking state
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [pickLocationMode, setPickLocationMode] = useState(false);
+  const [pickedCoords, setPickedCoords] = useState<{lat: number; lng: number} | null>(null);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  // Startup connection check & launch splash timing
+  useEffect(() => {
+    testConnection();
+    const minTimer = window.setTimeout(() => setMinSplashElapsed(true), 2200);
+    const maxTimer = window.setTimeout(() => setSplashExiting(true), 5000);
+    return () => {
+      window.clearTimeout(minTimer);
+      window.clearTimeout(maxTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (authReady && issuesLoaded && minSplashElapsed) {
+      setSplashExiting(true);
+    }
+  }, [authReady, issuesLoaded, minSplashElapsed]);
+
+  useEffect(() => {
+    if (!splashExiting) return;
+    const hideTimer = window.setTimeout(() => setShowSplash(false), 500);
+    return () => window.clearTimeout(hideTimer);
+  }, [splashExiting]);
+
+  // Firebase Auth listener
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user);
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Load user profile, private contact, leader directory entry, and admin role
+  const loadSignedInContext = useCallback(async () => {
+    if (!authReady) return;
+    if (!firebaseUser) {
+      setUserProfile(null);
+      setPrivateContact(null);
+      setMyLeaderDir(null);
+      setAdminRecord(null);
+      setMyApplications([]);
+      setAdminApplications([]);
+      setModerationReports([]);
+      setHiddenIssues([]);
+      setPendingInvites([]);
+      setAllAdmins([]);
+      setAllInvites([]);
+      return;
+    }
+
+    const [prof, priv, adm] = await Promise.all([
+      fetchUserProfile(firebaseUser.uid),
+      fetchUserPrivateContact(firebaseUser.uid).catch(() => null),
+      fetchMyAdminRecord(firebaseUser.uid, firebaseUser.email).catch(() => null),
+    ]);
+
+    const effectiveAdm = adm && !(adm.role === 'country_admin' && prof?.suspended) ? adm : null;
+
+    setUserProfile(prof);
+    setPrivateContact(priv);
+    setAdminRecord(effectiveAdm);
+
+    if (prof) {
+      // Check verified leader directory entry
+      const leaderSnap = await getDoc(doc(db, 'verifiedLeaders', firebaseUser.uid)).catch(() => null);
+      setMyLeaderDir(leaderSnap?.exists() ? (leaderSnap.data() as VerifiedLeaderDirectory) : null);
+
+      // Load my leader applications
+      const myAppsSnap = await getDocs(
+        query(
+          collection(db, 'leaderApplications'),
+          where('applicantUid', '==', firebaseUser.uid),
+          limit(15),
+        ),
+      ).catch(() => null);
+      const sortedMyApps = myAppsSnap
+        ? myAppsSnap.docs
+            .map((d) => d.data() as LeaderApplication)
+            .sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt))
+        : [];
+      setMyApplications(sortedMyApps);
+    } else {
+      setAuthModalOpen(true);
+    }
+
+    // Check pending Country Admin invites for this verified email (only when not suspended or already an active admin)
+    if (firebaseUser.email && firebaseUser.emailVerified && !effectiveAdm && !prof?.suspended) {
+      const invSnap = await getDocs(
+        query(
+          collection(db, 'adminInvites'),
+          where('email', '==', firebaseUser.email.toLowerCase()),
+          limit(10),
+        ),
+      ).catch(() => null);
+      setPendingInvites(
+        invSnap
+          ? invSnap.docs.map((d) => d.data() as AdminInvite).filter((inv) => inv.status === 'pending')
+          : [],
+      );
+    } else {
+      setPendingInvites([]);
+    }
+
+    // Load Admin queues if authorized
+    if (effectiveAdm && effectiveAdm.active) {
+      const appQuery =
+        effectiveAdm.role === 'global_admin'
+          ? query(collection(db, 'leaderApplications'), orderBy('updatedAt', 'desc'), limit(50))
+          : query(
+              collection(db, 'leaderApplications'),
+              where('country', '==', effectiveAdm.assignedCountry),
+              limit(50),
+            );
+      const hiddenQuery =
+        effectiveAdm.role === 'global_admin'
+          ? query(collection(db, 'issues'), where('hiddenByModeration', '==', true), limit(60))
+          : query(
+              collection(db, 'issues'),
+              where('country', '==', effectiveAdm.assignedCountry),
+              where('hiddenByModeration', '==', true),
+              limit(60),
+            );
+
+      const [appsSnap, hiddenSnap, modReports] = await Promise.all([
+        getDocs(appQuery).catch(() => null),
+        getDocs(hiddenQuery).catch(() => null),
+        fetchModerationReports(
+          effectiveAdm.role === 'global_admin' ? 'ALL' : effectiveAdm.assignedCountry,
+        ).catch(() => [] as ModerationReport[]),
+      ]);
+
+      const sortedAdminApps = appsSnap
+        ? appsSnap.docs
+            .map((d) => d.data() as LeaderApplication)
+            .sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt))
+        : [];
+      setAdminApplications(sortedAdminApps);
+      setHiddenIssues(hiddenSnap ? hiddenSnap.docs.map((d) => d.data() as CommunityIssue) : []);
+      setModerationReports(modReports);
+
+      if (effectiveAdm.role === 'global_admin') {
+        const [adminsSnap, invitesSnap] = await Promise.all([
+          getDocs(query(collection(db, 'admins'), limit(50))).catch(() => null),
+          getDocs(query(collection(db, 'adminInvites'), orderBy('createdAt', 'desc'), limit(50))).catch(
+            () => null,
+          ),
+        ]);
+        setAllAdmins(adminsSnap ? adminsSnap.docs.map((d) => d.data() as AdminRecord) : []);
+        setAllInvites(invitesSnap ? invitesSnap.docs.map((d) => d.data() as AdminInvite) : []);
+      } else {
+        setAllAdmins([]);
+        setAllInvites([]);
+      }
+    } else {
+      setAdminApplications([]);
+      setHiddenIssues([]);
+      setModerationReports([]);
+      setAllAdmins([]);
+      setAllInvites([]);
+    }
+  }, [authReady, firebaseUser, refreshTick]);
+
+  useEffect(() => {
+    loadSignedInContext();
+  }, [loadSignedInContext]);
+
+  // Live listener for public community issues (guests and registered users)
+  useEffect(() => {
+    const q = query(
+      collection(db, 'issues'),
+      where('hiddenByModeration', '==', false),
+      limit(150),
+    );
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const rows = snapshot.docs
+          .map((d) => d.data() as CommunityIssue)
+          .sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
+        setIssues(rows);
+        setIssuesLoaded(true);
+        setSelectedIssue((prev) => {
+          if (!prev) return null;
+          const visibleMatch = rows.find((r) => r.id === prev.id);
+          if (visibleMatch) return visibleMatch;
+          const hiddenMatch = hiddenIssuesRef.current.find((r) => r.id === prev.id);
+          return hiddenMatch || null;
+        });
+      },
+      (error) => {
+        setIssuesLoaded(true);
+        handleFirestoreError(error, OperationType.LIST, 'issues');
+      },
+    );
+    return unsubscribe;
+  }, [refreshTick]);
+
+  // Live listener for signed-in user's notifications
+  useEffect(() => {
+    if (!authReady || !firebaseUser?.uid) {
+      setNotifications([]);
+      return;
+    }
+    const q = query(
+      collection(db, 'notifications'),
+      where('recipientUid', '==', firebaseUser.uid),
+      limit(notifLimit),
+    );
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const rows = snapshot.docs
+          .map((d) => d.data() as AppNotification)
+          .sort((a, b) => timestampToMs(b.createdAt) - timestampToMs(a.createdAt));
+        setNotifications(rows);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, 'notifications');
+      },
+    );
+    return unsubscribe;
+  }, [authReady, firebaseUser?.uid, notifLimit]);
+
+  // Weekly check-in evaluation when user profile + issues + notifications load
+  useEffect(() => {
+    if (!userProfile || issues.length === 0) return;
+    ensureOverdueWeeklyCheckNotifications(userProfile.uid, issues, notifications);
+  }, [userProfile?.uid, issues.length]);
+
+  const activeMapIssues = useMemo(
+    () => issues.filter((issue) => isIssueVisibleOnActiveMap(issue)),
+    [issues],
+  );
+
+  // Automatic dashboard map centering on saved preferred community (or global overview for guests)
+  const mapCenter: [number, number] = userProfile
+    ? [userProfile.preferredLat, userProfile.preferredLng]
+    : [5.6037, -0.187];
+  const mapZoom = userProfile ? 13 : 3;
+
+  const unreadCount =
+    notifications.filter((n) => !n.read).length + pendingInvites.length;
+
+  const handleRequireAuth = (message: string) => {
+    setAuthPromptReason(message);
+    setAuthModalOpen(true);
+  };
+
+  const handleReportButtonClick = () => {
+    if (!firebaseUser || !userProfile) {
+      handleRequireAuth(
+        'You need an account to report a community issue.\nPlease sign in or register to continue.',
+      );
+      return;
+    }
+    setActiveTab('map');
+    setReportModalOpen(true);
+  };
+
+  const handleStartMapPick = () => {
+    setReportModalOpen(false);
+    setActiveTab('map');
+    setPickLocationMode(true);
+  };
+
+  const handlePickCoords = useCallback((coords: {lat: number; lng: number}) => {
+    setPickedCoords(coords);
+    setPickLocationMode(false);
+    setReportModalOpen(true);
+  }, []);
+
+  const needsOnboarding = Boolean(authReady && firebaseUser && !userProfile);
+  const isVerifiedLeader = Boolean(
+    userProfile && (myLeaderDir?.active || userProfile.leaderStatus === 'verified'),
+  );
+  const verifiedLeaderTitle =
+    myLeaderDir?.leadershipTitle ||
+    userProfile?.leaderTitle ||
+    TIER_LABELS[myLeaderDir?.tier || 'community'];
+  const verifiedLeaderArea =
+    myLeaderDir?.areaOfResponsibility ||
+    userProfile?.leaderArea ||
+    userProfile?.preferredCommunity ||
+    '';
+
+  const aiAuthIdentityKey = `${firebaseUser?.uid || 'guest'}:${adminRecord?.role || 'none'}:${adminRecord?.assignedCountry || ''}:${myLeaderDir?.active ? myLeaderDir.tier : 'none'}:${myLeaderDir?.areaOfResponsibility || ''}:${userProfile?.suspended ? 'suspended' : 'ok'}`;
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#060d1f] text-slate-900 dark:text-slate-100">
+      {/* Three-Zone Top Bar Contract */}
+      <header className="h-16 bg-white/95 dark:bg-[#0b162c]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#1e3358] px-3 sm:px-6 flex items-center justify-between gap-3 md:gap-6 sticky top-0 z-[460]">
+        {/* Zone 1: Mobile hamburger (phone only) + single wordmark */}
+        <div className="flex items-center gap-1.5 md:gap-0 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileNavOpen}
+            aria-controls="mobile-nav-drawer"
+            className="md:hidden min-h-[44px] min-w-[44px] -ml-1.5 flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              setActiveTab('map');
+            }}
+            aria-label="ECHO — Live Map"
+            className="group inline-flex items-center gap-0.5 text-[21px] leading-none font-bold tracking-[0.08em] text-slate-900 dark:text-white font-['Outfit',var(--font-display)] whitespace-nowrap shrink-0 cursor-pointer py-1 px-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+          >
+            <EchoWordmark gradientId="echo-e-swoop-header" />
+          </button>
+        </div>
+
+        {/* Zone 2: Concise single-line navigation links (tablet & desktop only) */}
+        <nav
+          aria-label="Main navigation"
+          className="hidden md:flex items-center gap-5 lg:gap-7 overflow-x-auto font-['Outfit',var(--font-display)] text-[15px] font-semibold tracking-[-0.01em]"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab('map')}
+            className={`group relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:origin-center after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none ${
+              activeTab === 'map'
+                ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400 after:scale-x-100'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300 after:scale-x-0 hover:after:scale-x-100'
+            }`}
+          >
+            <span className="inline-block transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none">
+              Live Map
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className={`group relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:origin-center after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none ${
+              activeTab === 'history'
+                ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400 after:scale-x-100'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300 after:scale-x-0 hover:after:scale-x-100'
+            }`}
+          >
+            <span className="inline-block transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none">
+              History
+            </span>
+          </button>
+          {userProfile && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('notifications')}
+              aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+              className={`group relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:origin-center after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none ${
+                activeTab === 'notifications'
+                  ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400 after:scale-x-100'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300 after:scale-x-0 hover:after:scale-x-100'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none">
+                <Bell className="w-4 h-4 shrink-0" />
+                <span>Notifications</span>
+                {unreadCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-red-600 text-white font-mono-tabular text-[11px] leading-none font-semibold">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </span>
+            </button>
+          )}
+          {userProfile && adminRecord?.active && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('admin')}
+              className={`group relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:origin-center after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none ${
+                activeTab === 'admin'
+                  ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400 after:scale-x-100'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300 after:scale-x-0 hover:after:scale-x-100'
+              }`}
+            >
+              <span className="inline-block transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none">
+                Verification
+              </span>
+            </button>
+          )}
+        </nav>
+
+        {/* Zone 3: WhatsApp Channel + Mobile bell + Desktop Account Menu / Sign In + Primary Report CTA */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <WhatsAppChannelButton variant="header" />
+
+          {userProfile && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('notifications')}
+              aria-label={`Open notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
+              className="md:hidden relative min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-[#1e3358] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+            >
+              <Bell className="w-4 h-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white font-mono-tabular text-[10px] font-semibold flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          {userProfile ? (
+            <div ref={accountMenuRef} className="relative hidden md:block">
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((o) => !o)}
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                aria-label={isVerifiedLeader ? 'Account menu (Verified Leader)' : 'Account menu'}
+                className={`h-10 px-3 rounded-lg border inline-flex items-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+                  activeTab === 'account' || accountMenuOpen
+                    ? 'border-blue-600 dark:border-sky-400 bg-blue-50/70 dark:bg-[#11203d] text-blue-700 dark:text-white'
+                    : 'border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#11203d]/70 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#11203d]'
+                }`}
+              >
+                <UserAvatar
+                  size="xs"
+                  name={userProfile.fullName}
+                  avatarUrl={userProfile.avatarUrl}
+                />
+                <span className="max-w-[110px] truncate">{userProfile.fullName.split(' ')[0]}</span>
+                {isVerifiedLeader && (
+                  <UserCheck
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                  />
+                )}
+                <ChevronDown
+                  className={`w-3.5 h-3.5 opacity-70 transition-transform duration-150 ${
+                    accountMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account options"
+                  className="absolute right-0 mt-2 w-64 rounded-xl bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] shadow-xl py-1.5 z-[520]"
+                >
+                  <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-[#1e3358] flex items-start gap-2.5">
+                    <UserAvatar
+                      size="md"
+                      name={userProfile.fullName}
+                      avatarUrl={userProfile.avatarUrl}
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        {userProfile.fullName}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {userProfile.preferredCommunity} · {userProfile.country}
+                      </p>
+                      {isVerifiedLeader && (
+                        <p className="pt-0.5 flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 truncate">
+                          <UserCheck className="w-3 h-3 shrink-0" />
+                          <span className="truncate">
+                            Verified Leader · {verifiedLeaderTitle} ({verifiedLeaderArea})
+                          </span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setActiveTab('account');
+                        setAccountMenuOpen(false);
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] flex items-center gap-2.5 transition-colors cursor-pointer"
+                    >
+                      <User className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                      <span>Account &amp; Leadership</span>
+                    </button>
+
+                    {adminRecord?.active && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActiveTab('admin');
+                          setAccountMenuOpen(false);
+                        }}
+                        className="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] flex items-center gap-2.5 transition-colors cursor-pointer"
+                      >
+                        <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-sky-400 shrink-0" />
+                        <span>Verification Dashboard</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        toggleTheme();
+                        setAccountMenuOpen(false);
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] flex items-center gap-2.5 transition-colors cursor-pointer"
+                    >
+                      {theme === 'dark' ? (
+                        <Sun className="w-4 h-4 text-sky-400 shrink-0" />
+                      ) : (
+                        <Moon className="w-4 h-4 text-blue-700 shrink-0" />
+                      )}
+                      <span>{theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Navy'}</span>
+                    </button>
+                  </div>
+
+                  <div className="pt-1 border-t border-slate-100 dark:border-[#1e3358]">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={async () => {
+                        setAccountMenuOpen(false);
+                        await signOut(auth);
+                      }}
+                      className="w-full px-3.5 py-2 text-left text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-2.5 transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setAuthPromptReason(null);
+                setAuthModalOpen(true);
+              }}
+              className="hidden md:inline-flex h-10 px-3.5 rounded-lg border border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#11203d]/70 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#11203d] items-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+            >
+              Sign In
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleReportButtonClick}
+            className="h-10 px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-white dark:text-slate-950 bg-[#0f295c] dark:bg-sky-400 rounded-lg hover:bg-[#173b82] dark:hover:bg-sky-300 shadow-sm inline-flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0b162c]"
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span>Report Issue</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Viewport */}
+      <main className="flex-1 relative">
+        {activeTab === 'map' && (
+          <div className="h-[calc(100vh-4rem)] supports-[height:100dvh]:h-[calc(100dvh-4rem)] w-full">
+            <CommunityMap
+              issues={activeMapIssues}
+              allIssues={issues}
+              centerCoords={mapCenter}
+              defaultZoom={mapZoom}
+              selectedIssueId={selectedIssue?.id || null}
+              pickLocationMode={pickLocationMode}
+              pickedCoords={pickedCoords}
+              theme={theme}
+              myLeaderDir={myLeaderDir}
+              adminRecord={adminRecord}
+              onToggleTheme={toggleTheme}
+              onSelectIssue={(issue) => setSelectedIssue(issue)}
+              onPickCoords={handlePickCoords}
+              onCancelPickMode={() => {
+                setPickLocationMode(false);
+                setReportModalOpen(true);
+              }}
+            />
+          </div>
+        )}
+
+        {activeTab === 'history' && (
+          <IssueHistoryView
+            issues={issues}
+            currentUser={userProfile}
+            myLeaderDir={myLeaderDir}
+            onSelectIssue={(issue) => setSelectedIssue(issue)}
+          />
+        )}
+
+        {activeTab === 'notifications' && userProfile && (
+          <NotificationsView
+            notifications={notifications}
+            pendingInvites={pendingInvites}
+            issues={adminRecord?.active ? [...issues, ...hiddenIssues] : issues}
+            currentUid={userProfile.uid}
+            currentEmail={firebaseUser?.email ?? null}
+            hasMoreNotifications={notifications.length >= notifLimit}
+            onLoadOlder={() => setNotifLimit((l) => l + 100)}
+            onOpenIssue={(issue) => setSelectedIssue(issue)}
+            onRefreshData={() => setRefreshTick((t) => t + 1)}
+          />
+        )}
+
+        {activeTab === 'account' && userProfile && (
+          <AccountLeaderView
+            user={userProfile}
+            privateContact={privateContact}
+            myLeaderDir={myLeaderDir}
+            myApplications={myApplications}
+            theme={theme}
+            onChangeTheme={setTheme}
+            onProfileUpdated={() => setRefreshTick((t) => t + 1)}
+          />
+        )}
+
+        {activeTab === 'admin' && userProfile && adminRecord?.active && (
+          <AdminVerificationView
+            currentUser={userProfile}
+            adminRecord={adminRecord}
+            applications={adminApplications}
+            issues={issues}
+            hiddenIssues={hiddenIssues}
+            moderationReports={moderationReports}
+            adminsList={allAdmins}
+            invitesList={allInvites}
+            onRefresh={() => setRefreshTick((t) => t + 1)}
+            onSelectIssue={(issue) => setSelectedIssue(issue)}
+          />
+        )}
+      </main>
+
+      {/* Issue Details Drawer */}
+      <IssueDetailsDrawer
+        issue={selectedIssue}
+        currentUser={userProfile}
+        myLeaderDir={myLeaderDir}
+        adminRecord={adminRecord}
+        onClose={() => setSelectedIssue(null)}
+        onRequireAuth={handleRequireAuth}
+        onIssueUpdated={() => setRefreshTick((t) => t + 1)}
+      />
+
+      {/* Report Issue Modal */}
+      <ReportIssueModal
+        open={reportModalOpen}
+        currentUser={userProfile}
+        telephone={privateContact?.telephone || ''}
+        existingIssues={issues}
+        pickedCoords={pickedCoords}
+        onStartMapPick={handleStartMapPick}
+        onClose={() => {
+          setReportModalOpen(false);
+          setPickedCoords(null);
+        }}
+        onOpenExistingIssue={(existing) => setSelectedIssue(existing)}
+        onCreated={() => setRefreshTick((t) => t + 1)}
+      />
+
+      {/* Sign In / Registration / Onboarding Modal */}
+      <AuthOnboardingModal
+        open={authModalOpen || needsOnboarding}
+        reasonMessage={authPromptReason}
+        pendingFirebaseUser={needsOnboarding ? firebaseUser : null}
+        onClose={() => {
+          if (!needsOnboarding) {
+            setAuthModalOpen(false);
+            setAuthPromptReason(null);
+          }
+        }}
+        onCompleted={() => {
+          setAuthModalOpen(false);
+          setAuthPromptReason(null);
+          setRefreshTick((t) => t + 1);
+        }}
+      />
+      {/* Mobile Slide-In Navigation Drawer (phones only) */}
+      <MobileNavDrawer
+        open={mobileNavOpen}
+        activeTab={activeTab}
+        unreadCount={unreadCount}
+        userProfile={userProfile}
+        myLeaderDir={myLeaderDir}
+        isAdmin={Boolean(adminRecord?.active)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onSignOut={() => {
+          void signOut(auth);
+        }}
+        onClose={() => setMobileNavOpen(false)}
+        onSelectTab={(tab) => setActiveTab(tab)}
+        onOpenAuth={() => {
+          setAuthPromptReason(null);
+          setAuthModalOpen(true);
+        }}
+        onOpenAiAssistant={() => setAssistantOpen(true)}
+      />
+
+      {!pickLocationMode && !assistantOpen && !reportModalOpen && !mobileNavOpen && !selectedIssue && (
+        <button
+          type="button"
+          onClick={() => setAssistantOpen(true)}
+          aria-label="Open ECHO AI Community Intelligence Assistant"
+          className="fixed bottom-28 right-3 sm:top-[5.25rem] sm:right-4 sm:bottom-auto z-[430] h-10 px-3.5 rounded-xl bg-[#0f295c] dark:bg-sky-400 text-white dark:text-slate-950 border border-white/15 dark:border-sky-300 shadow-lg hover:bg-[#173b82] dark:hover:bg-sky-300 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+        >
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span>ECHO AI</span>
+        </button>
+      )}
+
+      <EchoAssistantDrawer
+        open={assistantOpen}
+        authIdentityKey={aiAuthIdentityKey}
+        issues={adminRecord?.active ? [...issues, ...hiddenIssues] : issues}
+        onClose={() => setAssistantOpen(false)}
+        onOpenIssue={(issue) => setSelectedIssue(issue)}
+      />
+
+      {showSplash && (
+        <EchoSplashScreen
+          exiting={splashExiting}
+          ready={authReady && issuesLoaded}
+          onDismiss={() => setSplashExiting(true)}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <EchoWorkspace />
+    </ErrorBoundary>
+  );
+}
