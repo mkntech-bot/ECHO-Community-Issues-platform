@@ -18,8 +18,14 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    // Authentication-only check for narrowly scoped account bootstrap writes.
+    // Keep isSignedIn() for all features that require a verified email address.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
     function isSignedIn() {
-      return request.auth != null &&
+      return isAuthenticated() &&
         'email_verified' in request.auth.token &&
         request.auth.token.email_verified == true;
     }
@@ -250,7 +256,7 @@ service cloud.firestore {
       allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin(resource.data.country));
       allow list: if isSignedIn() && isAdmin(resource.data.country);
 
-      allow create: if isValidId(uid) && isSignedIn() &&
+      allow create: if isValidId(uid) && isAuthenticated() &&
         request.resource.data.keys().hasAll([
           'uid', 'fullName', 'country', 'region', 'district', 'preferredCommunity',
           'preferredLat', 'preferredLng', 'leaderStatus', 'leaderTier', 'phoneStatus',
@@ -351,7 +357,7 @@ service cloud.firestore {
 
       match /private/contact {
         allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
-        allow create: if isValidId(uid) && isSignedIn() && request.auth.uid == uid &&
+        allow create: if isValidId(uid) && isAuthenticated() && request.auth.uid == uid &&
           request.resource.data.keys().hasAll(['uid', 'telephone', 'country', 'phoneStatus', 'updatedAt']) &&
           request.resource.data.keys().hasOnly(['uid', 'telephone', 'country', 'phoneStatus', 'updatedAt']) &&
           request.resource.data.uid == uid &&
