@@ -26,6 +26,7 @@ import {
 import {auth, db, signOut} from '../lib/firebase';
 import {collection, deleteDoc, doc, getDocs, limit, query, serverTimestamp, updateDoc, where} from 'firebase/firestore';
 import {UserAvatar} from './UserAvatar';
+import {SearchableCommunitySelect} from './SearchableCommunitySelect';
 
 interface AccountLeaderViewProps {
   user: UserProfile;
@@ -56,6 +57,7 @@ export function AccountLeaderView({
   const [customLocation, setCustomLocation] = useState(
     !INTERNATIONAL_LOCATIONS.some((c) => c.name === user.country),
   );
+  const [selectedCommunityCoords, setSelectedCommunityCoords] = useState<{lat: number; lng: number} | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [savingAccount, setSavingAccount] = useState(false);
@@ -129,10 +131,15 @@ export function AccountLeaderView({
 
     setSavingAccount(true);
     try {
-      let coords = findCommunityCoords(country, region, district, preferredCommunity);
+      let coords =
+        selectedCommunityCoords ??
+        findCommunityCoords(country, region, district, preferredCommunity, true);
       if (!coords || customLocation) {
         const geo = await searchInternationalPlaces(`${preferredCommunity}, ${district}, ${country}`);
         if (geo[0]) coords = {lat: geo[0].lat, lng: geo[0].lng};
+      }
+      if (!coords) {
+        coords = findCommunityCoords(country, region, district, preferredCommunity);
       }
 
       await updateUserAccountSettings({
@@ -495,6 +502,7 @@ export function AccountLeaderView({
                   onChange={(e) => {
                     const nextC = e.target.value;
                     setCountry(nextC);
+                    setSelectedCommunityCoords(null);
                     const cEntry = INTERNATIONAL_LOCATIONS.find((c) => c.name === nextC);
                     const r = cEntry?.regions[0];
                     const d = r?.districts[0];
@@ -518,6 +526,7 @@ export function AccountLeaderView({
                   onChange={(e) => {
                     const nextR = e.target.value;
                     setRegion(nextR);
+                    setSelectedCommunityCoords(null);
                     const r = selectedCountryEntry?.regions.find((item) => item.name === nextR);
                     const d = r?.districts[0];
                     setDistrict(d?.name || '');
@@ -539,6 +548,7 @@ export function AccountLeaderView({
                   onChange={(e) => {
                     const nextD = e.target.value;
                     setDistrict(nextD);
+                    setSelectedCommunityCoords(null);
                     const d = selectedRegionEntry?.districts.find((item) => item.name === nextD);
                     setPreferredCommunity(d?.communities[0]?.name || '');
                   }}
@@ -552,18 +562,33 @@ export function AccountLeaderView({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Preferred community *</label>
-                <select
-                  value={preferredCommunity}
-                  onChange={(e) => setPreferredCommunity(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                <label
+                  htmlFor="account-preferred-community"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
                 >
-                  {(selectedDistrictEntry?.communities || []).map((cm) => (
-                    <option key={cm.name} value={cm.name}>
-                      {cm.name}
-                    </option>
-                  ))}
-                </select>
+                  Preferred community *
+                </label>
+                <SearchableCommunitySelect
+                  id="account-preferred-community"
+                  country={country}
+                  region={region}
+                  district={district}
+                  value={preferredCommunity}
+                  onSelect={(sel) => {
+                    setPreferredCommunity(sel.community);
+                    if (
+                      sel.district &&
+                      selectedRegionEntry?.districts.some((d) => d.name === sel.district)
+                    ) {
+                      setDistrict(sel.district);
+                    }
+                    setSelectedCommunityCoords(
+                      typeof sel.lat === 'number' && typeof sel.lng === 'number'
+                        ? {lat: sel.lat, lng: sel.lng}
+                        : null,
+                    );
+                  }}
+                />
               </div>
             </>
           ) : (

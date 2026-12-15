@@ -12,6 +12,7 @@ import {INTERNATIONAL_LOCATIONS, findCommunityCoords} from '../lib/locations';
 import {searchInternationalPlaces, uploadAvatarToServer, validateTelephone} from '../lib/echoLogic';
 import {saveNewUserOnboarding} from '../lib/echoService';
 import {UserAvatar} from './UserAvatar';
+import {SearchableCommunitySelect} from './SearchableCommunitySelect';
 import type {User as FirebaseUser} from 'firebase/auth';
 
 const HTTPS_AVATAR_RE = /^https:\/\/[a-zA-Z0-9.\-]+(:[0-9]{1,5})?\/[a-zA-Z0-9_.\-/?=&%+~:@!,*()]+$/;
@@ -55,6 +56,7 @@ export function AuthOnboardingModal({
   const [preferredCommunity, setPreferredCommunity] = useState('Cape Coast');
   const [telephone, setTelephone] = useState('');
   const [customLocationMode, setCustomLocationMode] = useState(false);
+  const [selectedCommunityCoords, setSelectedCommunityCoords] = useState<{lat: number; lng: number} | null>(null);
 
   useEffect(() => {
     if (!pendingFirebaseUser) return;
@@ -81,6 +83,7 @@ export function AuthOnboardingModal({
 
   const handleCountryChange = (newCountry: string) => {
     setCountry(newCountry);
+    setSelectedCommunityCoords(null);
     const entry = INTERNATIONAL_LOCATIONS.find((c) => c.name === newCountry);
     if (entry && entry.regions[0]) {
       const r = entry.regions[0];
@@ -98,6 +101,7 @@ export function AuthOnboardingModal({
 
   const handleRegionChange = (newRegion: string) => {
     setRegion(newRegion);
+    setSelectedCommunityCoords(null);
     const r = selectedCountry?.regions.find((item) => item.name === newRegion);
     const d = r?.districts[0];
     const cm = d?.communities[0];
@@ -107,6 +111,7 @@ export function AuthOnboardingModal({
 
   const handleDistrictChange = (newDistrict: string) => {
     setDistrict(newDistrict);
+    setSelectedCommunityCoords(null);
     const d = selectedRegion?.districts.find((item) => item.name === newDistrict);
     setPreferredCommunity(d?.communities[0]?.name || '');
   };
@@ -176,12 +181,17 @@ export function AuthOnboardingModal({
 
     setBusy(true);
     try {
-      let coords = findCommunityCoords(country, region, district, preferredCommunity);
+      let coords =
+        selectedCommunityCoords ??
+        findCommunityCoords(country, region, district, preferredCommunity, true);
       if (!coords || customLocationMode) {
         const geo = await searchInternationalPlaces(`${preferredCommunity}, ${district}, ${country}`);
         if (geo[0]) {
           coords = {lat: geo[0].lat, lng: geo[0].lng};
         }
+      }
+      if (!coords) {
+        coords = findCommunityCoords(country, region, district, preferredCommunity);
       }
 
       await saveNewUserOnboarding({
@@ -458,18 +468,33 @@ export function AuthOnboardingModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Preferred community</label>
-                  <select
-                    value={preferredCommunity}
-                    onChange={(e) => setPreferredCommunity(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                  <label
+                    htmlFor="onboarding-preferred-community"
+                    className="block text-xs text-slate-600 dark:text-slate-400 mb-1"
                   >
-                    {(selectedDistrict?.communities || []).map((cm) => (
-                      <option key={cm.name} value={cm.name}>
-                        {cm.name}
-                      </option>
-                    ))}
-                  </select>
+                    Preferred community
+                  </label>
+                  <SearchableCommunitySelect
+                    id="onboarding-preferred-community"
+                    country={country}
+                    region={region}
+                    district={district}
+                    value={preferredCommunity}
+                    onSelect={(sel) => {
+                      setPreferredCommunity(sel.community);
+                      if (
+                        sel.district &&
+                        selectedRegion?.districts.some((d) => d.name === sel.district)
+                      ) {
+                        setDistrict(sel.district);
+                      }
+                      setSelectedCommunityCoords(
+                        typeof sel.lat === 'number' && typeof sel.lng === 'number'
+                          ? {lat: sel.lat, lng: sel.lng}
+                          : null,
+                      );
+                    }}
+                  />
                 </div>
               </div>
             ) : (
