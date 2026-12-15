@@ -406,7 +406,7 @@ function EchoWorkspace() {
     setReportModalOpen(true);
   }, []);
 
-  const needsOnboarding = Boolean(authReady && firebaseUser && userProfile?.uid !== firebaseUser.uid);
+  const needsOnboarding = Boolean(authReady && firebaseUser && !userProfile);
 
   // Track the welcome acknowledgement per account, with a separate guest key.
   // This prevents one person dismissing it for everyone who shares the same browser.
@@ -414,6 +414,7 @@ function EchoWorkspace() {
 
   useEffect(() => {
     if (!authReady || showSplash || needsOnboarding || authModalOpen) return;
+    if (firebaseUser && userProfile?.uid !== firebaseUser.uid) return;
 
     try {
       if (localStorage.getItem(welcomeStorageKey) === '1') {
@@ -425,7 +426,7 @@ function EchoWorkspace() {
     }
 
     setWelcomeOpen(true);
-  }, [authReady, firebaseUser?.uid, showSplash, needsOnboarding, authModalOpen, welcomeStorageKey]);
+  }, [authReady, firebaseUser?.uid, userProfile?.uid, showSplash, needsOnboarding, authModalOpen, welcomeStorageKey]);
 
   const handleConfirmWelcome = useCallback(() => {
     setWelcomeOpen(false);
