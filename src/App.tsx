@@ -46,6 +46,10 @@ import {UserAvatar} from './components/UserAvatar';
 import {WhatsAppChannelButton} from './components/WhatsAppChannelButton';
 import {EchoAssistantDrawer} from './components/EchoAssistantDrawer';
 import {WelcomeSummaryModal} from './components/WelcomeSummaryModal';
+import {
+  SignOutGoodbyeOverlay,
+  type GoodbyeUserSnapshot,
+} from './components/SignOutGoodbyeOverlay';
 
 const WELCOME_SUMMARY_STORAGE_KEY = 'echo_welcome_summary_v1';
 
@@ -135,6 +139,7 @@ function EchoWorkspace() {
   const [pickedCoords, setPickedCoords] = useState<{lat: number; lng: number} | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [goodbyeInfo, setGoodbyeInfo] = useState<GoodbyeUserSnapshot | null>(null);
 
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -445,7 +450,8 @@ function EchoWorkspace() {
       checkingProfile ||
       needsEmailVerification ||
       needsOnboarding ||
-      authModalOpen
+      authModalOpen ||
+      goodbyeInfo !== null
     ) {
       return;
     }
@@ -470,6 +476,7 @@ function EchoWorkspace() {
     needsEmailVerification,
     needsOnboarding,
     authModalOpen,
+    goodbyeInfo,
     welcomeStorageKey,
   ]);
 
@@ -481,6 +488,59 @@ function EchoWorkspace() {
       // Ignore storage failures
     }
   }, [welcomeStorageKey]);
+
+  const handleSignOut = useCallback(async () => {
+    const firstName =
+      userProfile?.fullName?.trim().split(/\s+/)[0] ||
+      firebaseUser?.displayName?.trim().split(/\s+/)[0] ||
+      '';
+    const community = userProfile?.preferredCommunity || '';
+    const country = userProfile?.country || '';
+
+    setAccountMenuOpen(false);
+    setMobileNavOpen(false);
+    setSelectedIssue(null);
+    setReportModalOpen(false);
+    setPickLocationMode(false);
+    setAssistantOpen(false);
+    setWelcomeOpen(false);
+    setGoodbyeInfo({
+      firstName,
+      community,
+      country,
+    });
+
+    try {
+      await signOut(auth);
+    } catch {
+      // Auth listener clears state cleanly if sign-out completes asynchronously
+    }
+    setActiveTab('map');
+  }, [userProfile, firebaseUser]);
+
+  const handleGoToLiveMapFromGoodbye = useCallback(() => {
+    try {
+      localStorage.setItem(WELCOME_SUMMARY_STORAGE_KEY + ':guest', '1');
+    } catch {
+      // Ignore storage failures
+    }
+    setWelcomeOpen(false);
+    setActiveTab('map');
+    setGoodbyeInfo(null);
+  }, []);
+
+  const handleSignBackInFromGoodbye = useCallback(() => {
+    try {
+      localStorage.setItem(WELCOME_SUMMARY_STORAGE_KEY + ':guest', '1');
+    } catch {
+      // Ignore storage failures
+    }
+    setWelcomeOpen(false);
+    setActiveTab('map');
+    setGoodbyeInfo(null);
+    setAuthPromptReason(null);
+    setAuthModalOpen(true);
+  }, []);
   const isVerifiedLeader = Boolean(
     userProfile && (myLeaderDir?.active || userProfile.leaderStatus === 'verified'),
   );
@@ -734,9 +794,8 @@ function EchoWorkspace() {
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={async () => {
-                        setAccountMenuOpen(false);
-                        await signOut(auth);
+                      onClick={() => {
+                        void handleSignOut();
                       }}
                       className="w-full px-3.5 py-2 text-left text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-2.5 transition-colors cursor-pointer"
                     >
@@ -837,6 +896,9 @@ function EchoWorkspace() {
             theme={theme}
             onChangeTheme={setTheme}
             onProfileUpdated={() => setRefreshTick((t) => t + 1)}
+            onSignOut={() => {
+              void handleSignOut();
+            }}
           />
         )}
 
@@ -917,7 +979,7 @@ function EchoWorkspace() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onSignOut={() => {
-          void signOut(auth);
+          void handleSignOut();
         }}
         onClose={() => setMobileNavOpen(false)}
         onSelectTab={(tab) => setActiveTab(tab)}
@@ -933,7 +995,8 @@ function EchoWorkspace() {
         !reportModalOpen &&
         !mobileNavOpen &&
         !selectedIssue &&
-        !welcomeOpen && (
+        !welcomeOpen &&
+        !goodbyeInfo && (
         <button
           type="button"
           onClick={() => setAssistantOpen(true)}
@@ -954,6 +1017,13 @@ function EchoWorkspace() {
       />
 
       <WelcomeSummaryModal open={welcomeOpen} onConfirm={handleConfirmWelcome} />
+
+      <SignOutGoodbyeOverlay
+        open={goodbyeInfo !== null}
+        userInfo={goodbyeInfo}
+        onGoToLiveMap={handleGoToLiveMapFromGoodbye}
+        onSignBackIn={handleSignBackInFromGoodbye}
+      />
 
       {showSplash && (
         <EchoSplashScreen

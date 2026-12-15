@@ -37,6 +37,7 @@ interface AccountLeaderViewProps {
   theme: 'light' | 'dark';
   onChangeTheme: (theme: 'light' | 'dark') => void;
   onProfileUpdated: () => void;
+  onSignOut?: () => void;
 }
 
 export function AccountLeaderView({
@@ -47,6 +48,7 @@ export function AccountLeaderView({
   theme,
   onChangeTheme,
   onProfileUpdated,
+  onSignOut,
 }: AccountLeaderViewProps) {
   // Account settings state
   const [fullName, setFullName] = useState(user.fullName);
@@ -304,8 +306,8 @@ export function AccountLeaderView({
         </div>
         <button
           type="button"
-          onClick={() => signOut(auth)}
-          className="min-h-[40px] px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-[#2a436e] bg-white dark:bg-[#11203d] rounded-lg hover:bg-slate-50 dark:hover:bg-[#172a50] self-start whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+          onClick={() => (onSignOut ? onSignOut() : void signOut(auth))}
+          className="min-h-[40px] px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-[#2a436e] bg-white dark:bg-[#11203d] rounded-lg hover:bg-slate-50 dark:hover:bg-[#172a50] self-start whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
         >
           Sign Out
         </button>
