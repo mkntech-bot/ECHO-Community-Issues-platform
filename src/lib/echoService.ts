@@ -1637,6 +1637,14 @@ export async function markAllNotificationsRead(notifIds: string[]): Promise<void
   }
 }
 
+export async function deleteNotification(notifId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'notifications', notifId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `notifications/${notifId}`);
+  }
+}
+
 // ---------- Competition Demonstration Seeder (Global Admin Only, <= 10 Docs) ----------
 
 export async function seedCompetitionDemoData(adminUid: string): Promise<number> {

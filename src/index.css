@@ -303,4 +303,53 @@ html.dark .echo-map-container .maplibregl-popup-close-button {
   }
 }
 
+.echo-header-nav .echo-nav-tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  transform-origin: center;
+  transform: scaleX(0);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms ease;
+  will-change: transform;
+}
+
+.echo-header-nav .echo-nav-tab[data-active="true"]::after,
+.echo-header-nav .echo-nav-tab:hover::after,
+.echo-header-nav .echo-nav-tab:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.echo-header-nav .echo-nav-tab-label {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.echo-header-nav .echo-nav-tab:hover .echo-nav-tab-label,
+.echo-header-nav .echo-nav-tab:focus-visible .echo-nav-tab-label {
+  transform: translateY(-2px);
+}
+
+.echo-header-nav .echo-nav-tab[data-active="false"]:hover {
+  color: #0f172a;
+}
+
+html.dark .echo-header-nav .echo-nav-tab[data-active="false"]:hover {
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .echo-header-nav .echo-nav-tab::after,
+  .echo-header-nav .echo-nav-tab-label {
+    transition: none;
+  }
+
+  .echo-header-nav .echo-nav-tab:hover .echo-nav-tab-label,
+  .echo-header-nav .echo-nav-tab:focus-visible .echo-nav-tab-label {
+    transform: none;
+  }
+}
 

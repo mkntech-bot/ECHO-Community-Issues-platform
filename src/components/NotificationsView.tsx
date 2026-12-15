@@ -1,13 +1,15 @@
-import {useState} from 'react';
-import {Bell, Check, CheckCheck, ExternalLink, RotateCcw} from 'lucide-react';
+import {useEffect, useState} from 'react';
+import {Bell, Check, CheckCheck, ExternalLink, MoreVertical, RotateCcw, Trash2} from 'lucide-react';
 import type {AdminInvite, AppNotification, CommunityIssue} from '../lib/echoTypes';
 import {formatShortDate} from '../lib/echoLogic';
 import {
   acceptPendingAdminInvite,
+  deleteNotification,
   markAllNotificationsRead,
   markNotificationRead,
   respondWeeklyCheckIn,
 } from '../lib/echoService';
+import {formatAuthOrFirestoreError} from '../lib/firebase';
 
 interface NotificationsViewProps {
   notifications: AppNotification[];
@@ -49,9 +51,32 @@ export function NotificationsView({
 }: NotificationsViewProps) {
   const [filter, setFilter] = useState<'all' | 'unread' | 'older'>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [noticeError, setNoticeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-notif-menu]')) {
+        setOpenMenuId(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenuId(null);
+      }
+    };
+    window.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuId]);
 
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
   const readCount = notifications.filter((n) => n.read).length;
@@ -71,7 +96,7 @@ export function NotificationsView({
       await markAllNotificationsRead(unreadIds);
       setFeedback(`Marked ${unreadIds.length} notification${unreadIds.length === 1 ? '' : 's'} as read.`);
     } catch (err) {
-      setNoticeError(err instanceof Error ? err.message : 'Could not mark notifications as read.');
+      setNoticeError(formatAuthOrFirestoreError(err, 'Could not mark notifications as read.'));
     } finally {
       setMarkingAll(false);
     }
@@ -79,10 +104,26 @@ export function NotificationsView({
 
   const handleToggleRead = async (notif: AppNotification) => {
     setNoticeError(null);
+    setOpenMenuId(null);
     try {
       await markNotificationRead(notif.id, !notif.read);
     } catch (err) {
-      setNoticeError(err instanceof Error ? err.message : 'Could not update notification status.');
+      setNoticeError(formatAuthOrFirestoreError(err, 'Could not update notification status.'));
+    }
+  };
+
+  const handleDeleteNotification = async (notif: AppNotification) => {
+    setOpenMenuId(null);
+    setFeedback(null);
+    setNoticeError(null);
+    setDeletingId(notif.id);
+    try {
+      await deleteNotification(notif.id);
+      setFeedback('Notification deleted.');
+    } catch (err) {
+      setNoticeError(formatAuthOrFirestoreError(err, 'Could not delete notification.'));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -121,7 +162,7 @@ export function NotificationsView({
       );
       onRefreshData();
     } catch (err) {
-      setNoticeError(err instanceof Error ? err.message : 'Could not submit response.');
+      setNoticeError(formatAuthOrFirestoreError(err, 'Could not submit response.'));
     } finally {
       setBusyId(null);
     }
@@ -138,7 +179,7 @@ export function NotificationsView({
       );
       onRefreshData();
     } catch (err) {
-      setNoticeError(err instanceof Error ? err.message : 'Could not accept invitation.');
+      setNoticeError(formatAuthOrFirestoreError(err, 'Could not accept invitation.'));
     } finally {
       setBusyId(null);
     }
@@ -248,9 +289,9 @@ export function NotificationsView({
       )}
 
       {/* Notification List */}
-      <div className="bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] rounded-xl divide-y divide-slate-200 dark:divide-[#1e3358] overflow-hidden">
+      <div className="bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] rounded-xl divide-y divide-slate-200 dark:divide-[#1e3358]">
         {filteredNotifications.length === 0 ? (
-          <div className="p-10 text-center space-y-2">
+          <div className="p-10 text-center space-y-2 rounded-xl">
             <Bell className="w-6 h-6 text-slate-400 dark:text-slate-500 mx-auto" />
             <p className="text-sm font-medium text-slate-900 dark:text-white">
               {filter === 'unread'
@@ -264,16 +305,20 @@ export function NotificationsView({
             </p>
           </div>
         ) : (
-          filteredNotifications.map((notif) => {
+          filteredNotifications.map((notif, idx) => {
             const linkedIssue = notif.issueId
               ? issues.find((i) => i.id === notif.issueId)
               : undefined;
             const isClickable = Boolean(notif.issueId);
+            const canToggleRead = !(notif.type === 'weekly_check' && !notif.actionTaken && !notif.read);
+            const isMenuOpen = openMenuId === notif.id;
+            const openUpward =
+              filteredNotifications.length > 1 && idx >= filteredNotifications.length - 1;
 
             return (
               <div
                 key={notif.id}
-                className={`p-5 space-y-2.5 transition-colors ${
+                className={`p-5 space-y-2.5 transition-colors first:rounded-t-xl last:rounded-b-xl ${
                   notif.read
                     ? 'bg-white dark:bg-[#0b162c]'
                     : 'bg-blue-50/55 dark:bg-[#102246]/75 border-l-2 border-l-blue-600 dark:border-l-sky-400'
@@ -319,25 +364,77 @@ export function NotificationsView({
                     </p>
                   </div>
 
-                  {!(notif.type === 'weekly_check' && !notif.actionTaken && !notif.read) && (
+                  <div data-notif-menu className="relative shrink-0">
                     <button
                       type="button"
-                      onClick={() => handleToggleRead(notif)}
-                      className="min-h-[32px] px-2 text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 whitespace-nowrap shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+                      disabled={deletingId === notif.id}
+                      onClick={() => setOpenMenuId((cur) => (cur === notif.id ? null : notif.id))}
+                      aria-label={`More actions for ${notif.title}`}
+                      aria-haspopup="menu"
+                      aria-expanded={isMenuOpen}
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#172a50] transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
                     >
-                      {notif.read ? (
-                        <>
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Mark unread</span>
-                        </>
-                      ) : (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Mark read</span>
-                        </>
-                      )}
+                      <MoreVertical className="w-4 h-4" />
                     </button>
-                  )}
+
+                    {isMenuOpen && (
+                      <div
+                        role="menu"
+                        aria-label="Notification actions"
+                        className={`absolute right-0 w-48 rounded-xl bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] shadow-xl py-1.5 z-[300] ${
+                          openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                        }`}
+                      >
+                        {canToggleRead && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleToggleRead(notif)}
+                            className="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            {notif.read ? (
+                              <>
+                                <RotateCcw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                                <span>Mark as unread</span>
+                              </>
+                            ) : (
+                              <>
+                                <Check className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                                <span>Mark as read</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+
+                        {linkedIssue && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              handleOpenNotifTarget(notif);
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                            <span>Open report</span>
+                          </button>
+                        )}
+
+                        <div className="my-1 border-t border-slate-100 dark:border-[#1e3358]" />
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleDeleteNotification(notif)}
+                          className="w-full px-3.5 py-2 text-left text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-2.5 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Delete notification</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Weekly Reporter Resolution Actions */}

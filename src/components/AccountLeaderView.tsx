@@ -10,7 +10,7 @@ import {
   type UserProfile,
   type VerifiedLeaderDirectory,
 } from '../lib/echoTypes';
-import {INTERNATIONAL_LOCATIONS, findCommunityCoords} from '../lib/locations';
+import {INTERNATIONAL_LOCATIONS, findCommunityCoords, findCountryMeta} from '../lib/locations';
 import {
   formatShortDate,
   searchInternationalPlaces,
@@ -23,10 +23,11 @@ import {
   updateUserAccountSettings,
   updateUserAvatar,
 } from '../lib/echoService';
-import {auth, db, signOut} from '../lib/firebase';
+import {auth, db, formatAuthOrFirestoreError, signOut} from '../lib/firebase';
 import {collection, deleteDoc, doc, getDocs, limit, query, serverTimestamp, updateDoc, where} from 'firebase/firestore';
 import {UserAvatar} from './UserAvatar';
 import {SearchableCommunitySelect} from './SearchableCommunitySelect';
+import {SearchableCountrySelect} from './SearchableCountrySelect';
 
 interface AccountLeaderViewProps {
   user: UserProfile;
@@ -55,7 +56,7 @@ export function AccountLeaderView({
   const [preferredCommunity, setPreferredCommunity] = useState(user.preferredCommunity);
   const [telephone, setTelephone] = useState(privateContact?.telephone || '');
   const [customLocation, setCustomLocation] = useState(
-    !INTERNATIONAL_LOCATIONS.some((c) => c.name === user.country),
+    !findCountryMeta(user.country),
   );
   const [selectedCommunityCoords, setSelectedCommunityCoords] = useState<{lat: number; lng: number} | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
@@ -116,12 +117,16 @@ export function AccountLeaderView({
 
   const selectedCountryEntry = INTERNATIONAL_LOCATIONS.find((c) => c.name === country);
   const selectedRegionEntry = selectedCountryEntry?.regions.find((r) => r.name === region);
-  const selectedDistrictEntry = selectedRegionEntry?.districts.find((d) => d.name === district);
 
   const handleSaveAccount = async (e: FormEvent) => {
     e.preventDefault();
     setAccountMsg(null);
     setAccountErr(null);
+
+    if (!country.trim() || !region.trim() || !district.trim() || !preferredCommunity.trim()) {
+      setAccountErr('Please complete your country, region/state, district, and preferred community.');
+      return;
+    }
 
     const phoneCheck = validateTelephone(telephone);
     if (!phoneCheck.valid) {
@@ -157,7 +162,7 @@ export function AccountLeaderView({
       setAccountMsg('Account settings saved. Your dashboard map now centers on your updated preferred community.');
       onProfileUpdated();
     } catch (err) {
-      setAccountErr(err instanceof Error ? err.message : 'Failed to update account.');
+      setAccountErr(formatAuthOrFirestoreError(err, 'Failed to update account.'));
     } finally {
       setSavingAccount(false);
     }
@@ -176,7 +181,7 @@ export function AccountLeaderView({
       setAccountMsg('Profile picture updated.');
       onProfileUpdated();
     } catch (err) {
-      setAccountErr(err instanceof Error ? err.message : 'Could not update profile picture.');
+      setAccountErr(formatAuthOrFirestoreError(err, 'Could not update profile picture.'));
     } finally {
       setUploadingAvatar(false);
       e.target.value = '';
@@ -194,7 +199,7 @@ export function AccountLeaderView({
       setAccountMsg('Profile picture removed.');
       onProfileUpdated();
     } catch (err) {
-      setAccountErr(err instanceof Error ? err.message : 'Could not remove profile picture.');
+      setAccountErr(formatAuthOrFirestoreError(err, 'Could not remove profile picture.'));
     } finally {
       setUploadingAvatar(false);
     }
@@ -219,7 +224,7 @@ export function AccountLeaderView({
       }
       setEvidenceFileUrls((prev) => [...prev, ...uploaded].slice(0, LIMITS.MAX_EVIDENCE_FILES));
     } catch (err) {
-      setLeaderErr(err instanceof Error ? err.message : 'Evidence upload failed.');
+      setLeaderErr(formatAuthOrFirestoreError(err, 'Evidence upload failed.'));
     } finally {
       setUploadingEvidence(false);
       e.target.value = '';
@@ -261,7 +266,7 @@ export function AccountLeaderView({
       setShowLeaderForm(false);
       onProfileUpdated();
     } catch (err) {
-      setLeaderErr(err instanceof Error ? err.message : 'Could not submit application.');
+      setLeaderErr(formatAuthOrFirestoreError(err, 'Could not submit application.'));
     } finally {
       setSubmittingLeader(false);
     }
@@ -496,11 +501,16 @@ export function AccountLeaderView({
           {!customLocation ? (
             <>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Country *</label>
-                <select
+                <label
+                  htmlFor="account-country"
+                  className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  Country *
+                </label>
+                <SearchableCountrySelect
+                  id="account-country"
                   value={country}
-                  onChange={(e) => {
-                    const nextC = e.target.value;
+                  onSelect={(nextC) => {
                     setCountry(nextC);
                     setSelectedCommunityCoords(null);
                     const cEntry = INTERNATIONAL_LOCATIONS.find((c) => c.name === nextC);
@@ -510,56 +520,71 @@ export function AccountLeaderView({
                     setDistrict(d?.name || '');
                     setPreferredCommunity(d?.communities[0]?.name || '');
                   }}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
-                >
-                  {INTERNATIONAL_LOCATIONS.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Region / State *</label>
-                <select
-                  value={region}
-                  onChange={(e) => {
-                    const nextR = e.target.value;
-                    setRegion(nextR);
-                    setSelectedCommunityCoords(null);
-                    const r = selectedCountryEntry?.regions.find((item) => item.name === nextR);
-                    const d = r?.districts[0];
-                    setDistrict(d?.name || '');
-                    setPreferredCommunity(d?.communities[0]?.name || '');
-                  }}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
-                >
-                  {(selectedCountryEntry?.regions || []).map((r) => (
-                    <option key={r.name} value={r.name}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
+                {selectedCountryEntry && selectedCountryEntry.regions.length > 0 ? (
+                  <select
+                    value={region}
+                    onChange={(e) => {
+                      const nextR = e.target.value;
+                      setRegion(nextR);
+                      setSelectedCommunityCoords(null);
+                      const r = selectedCountryEntry?.regions.find((item) => item.name === nextR);
+                      const d = r?.districts[0];
+                      setDistrict(d?.name || '');
+                      setPreferredCommunity(d?.communities[0]?.name || '');
+                    }}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                  >
+                    {selectedCountryEntry.regions.map((r) => (
+                      <option key={r.name} value={r.name}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    value={region}
+                    onChange={(e) => setRegion(e.target.value)}
+                    placeholder="e.g., State / Region / Province"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">District / Municipality *</label>
-                <select
-                  value={district}
-                  onChange={(e) => {
-                    const nextD = e.target.value;
-                    setDistrict(nextD);
-                    setSelectedCommunityCoords(null);
-                    const d = selectedRegionEntry?.districts.find((item) => item.name === nextD);
-                    setPreferredCommunity(d?.communities[0]?.name || '');
-                  }}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
-                >
-                  {(selectedRegionEntry?.districts || []).map((d) => (
-                    <option key={d.name} value={d.name}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
+                {selectedRegionEntry && selectedRegionEntry.districts.length > 0 ? (
+                  <select
+                    value={district}
+                    onChange={(e) => {
+                      const nextD = e.target.value;
+                      setDistrict(nextD);
+                      setSelectedCommunityCoords(null);
+                      const d = selectedRegionEntry?.districts.find((item) => item.name === nextD);
+                      setPreferredCommunity(d?.communities[0]?.name || '');
+                    }}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                  >
+                    {selectedRegionEntry.districts.map((d) => (
+                      <option key={d.name} value={d.name}>
+                        {d.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                    placeholder="e.g., District / City / Municipality"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                  />
+                )}
               </div>
               <div>
                 <label
@@ -576,10 +601,15 @@ export function AccountLeaderView({
                   value={preferredCommunity}
                   onSelect={(sel) => {
                     setPreferredCommunity(sel.community);
+                    if (!selectedCountryEntry && sel.region && !region.trim()) {
+                      setRegion(sel.region);
+                    }
                     if (
                       sel.district &&
                       selectedRegionEntry?.districts.some((d) => d.name === sel.district)
                     ) {
+                      setDistrict(sel.district);
+                    } else if (!selectedRegionEntry && sel.district && !district.trim()) {
                       setDistrict(sel.district);
                     }
                     setSelectedCommunityCoords(

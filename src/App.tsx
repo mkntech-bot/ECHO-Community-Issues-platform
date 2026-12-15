@@ -1,11 +1,12 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Bell, ChevronDown, LogOut, Menu, Moon, Plus, ShieldCheck, Sparkles, Sun, User, UserCheck} from 'lucide-react';
-import {onAuthStateChanged, signOut, type User as FirebaseUser} from 'firebase/auth';
+import {signOut, type User as FirebaseUser} from 'firebase/auth';
 import {collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, where} from 'firebase/firestore';
 import {
   auth,
   db,
   handleFirestoreError,
+  onIdTokenChanged,
   OperationType,
   testConnection,
 } from './lib/firebase';
@@ -53,6 +54,8 @@ type ActiveTab = EchoTab;
 function EchoWorkspace() {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [profileCheckedUid, setProfileCheckedUid] = useState<string | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [privateContact, setPrivateContact] = useState<UserPrivateContact | null>(null);
   const [myLeaderDir, setMyLeaderDir] = useState<VerifiedLeaderDirectory | null>(null);
@@ -158,10 +161,11 @@ function EchoWorkspace() {
     return () => window.clearTimeout(hideTimer);
   }, [splashExiting]);
 
-  // Firebase Auth listener
+  // Firebase Auth & ID token listener
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onIdTokenChanged(auth, (user) => {
       setFirebaseUser(user);
+      setEmailVerified(Boolean(user?.emailVerified));
       setAuthReady(true);
     });
     return unsubscribe;
@@ -170,7 +174,8 @@ function EchoWorkspace() {
   // Load user profile, private contact, leader directory entry, and admin role
   const loadSignedInContext = useCallback(async () => {
     if (!authReady) return;
-    if (!firebaseUser) {
+    if (!firebaseUser || !emailVerified) {
+      setProfileCheckedUid(null);
       setUserProfile(null);
       setPrivateContact(null);
       setMyLeaderDir(null);
@@ -185,28 +190,39 @@ function EchoWorkspace() {
       return;
     }
 
+    const targetUid = firebaseUser.uid;
+    let profileFetchFailed = false;
     const [prof, priv, adm] = await Promise.all([
-      fetchUserProfile(firebaseUser.uid),
-      fetchUserPrivateContact(firebaseUser.uid).catch(() => null),
-      fetchMyAdminRecord(firebaseUser.uid, firebaseUser.email).catch(() => null),
+      fetchUserProfile(targetUid).catch(() => {
+        profileFetchFailed = true;
+        return null;
+      }),
+      fetchUserPrivateContact(targetUid).catch(() => null),
+      fetchMyAdminRecord(targetUid, firebaseUser.email).catch(() => null),
     ]);
+
+    if (auth.currentUser?.uid !== targetUid) return;
 
     const effectiveAdm = adm && !(adm.role === 'country_admin' && prof?.suspended) ? adm : null;
 
     setUserProfile(prof);
     setPrivateContact(priv);
     setAdminRecord(effectiveAdm);
+    setProfileCheckedUid(targetUid);
 
     if (prof) {
+      setAuthModalOpen(false);
+      setAuthPromptReason(null);
+
       // Check verified leader directory entry
-      const leaderSnap = await getDoc(doc(db, 'verifiedLeaders', firebaseUser.uid)).catch(() => null);
+      const leaderSnap = await getDoc(doc(db, 'verifiedLeaders', targetUid)).catch(() => null);
       setMyLeaderDir(leaderSnap?.exists() ? (leaderSnap.data() as VerifiedLeaderDirectory) : null);
 
       // Load my leader applications
       const myAppsSnap = await getDocs(
         query(
           collection(db, 'leaderApplications'),
-          where('applicantUid', '==', firebaseUser.uid),
+          where('applicantUid', '==', targetUid),
           limit(15),
         ),
       ).catch(() => null);
@@ -216,7 +232,7 @@ function EchoWorkspace() {
             .sort((a, b) => timestampToMs(b.updatedAt) - timestampToMs(a.updatedAt))
         : [];
       setMyApplications(sortedMyApps);
-    } else {
+    } else if (!profileFetchFailed) {
       setAuthModalOpen(true);
     }
 
@@ -295,7 +311,7 @@ function EchoWorkspace() {
       setAllAdmins([]);
       setAllInvites([]);
     }
-  }, [authReady, firebaseUser, refreshTick]);
+  }, [authReady, firebaseUser, emailVerified, refreshTick]);
 
   useEffect(() => {
     loadSignedInContext();
@@ -332,9 +348,9 @@ function EchoWorkspace() {
     return unsubscribe;
   }, [refreshTick]);
 
-  // Live listener for signed-in user's notifications
+  // Live listener for signed-in verified user's notifications
   useEffect(() => {
-    if (!authReady || !firebaseUser?.uid) {
+    if (!authReady || !firebaseUser?.uid || !emailVerified) {
       setNotifications([]);
       return;
     }
@@ -356,7 +372,7 @@ function EchoWorkspace() {
       },
     );
     return unsubscribe;
-  }, [authReady, firebaseUser?.uid, notifLimit]);
+  }, [authReady, firebaseUser?.uid, emailVerified, notifLimit]);
 
   // Weekly check-in evaluation when user profile + issues + notifications load
   useEffect(() => {
@@ -406,14 +422,33 @@ function EchoWorkspace() {
     setReportModalOpen(true);
   }, []);
 
-  const needsOnboarding = Boolean(authReady && firebaseUser && !userProfile);
+  const checkingProfile = Boolean(
+    authReady && firebaseUser && emailVerified && profileCheckedUid !== firebaseUser.uid,
+  );
+  const needsEmailVerification = Boolean(authReady && firebaseUser && !emailVerified);
+  const needsOnboarding = Boolean(
+    authReady &&
+      firebaseUser &&
+      emailVerified &&
+      profileCheckedUid === firebaseUser.uid &&
+      !userProfile,
+  );
 
   // Track the welcome acknowledgement per account, with a separate guest key.
   // This prevents one person dismissing it for everyone who shares the same browser.
   const welcomeStorageKey = WELCOME_SUMMARY_STORAGE_KEY + ':' + (firebaseUser?.uid || 'guest');
 
   useEffect(() => {
-    if (!authReady || showSplash || needsOnboarding || authModalOpen) return;
+    if (
+      !authReady ||
+      showSplash ||
+      checkingProfile ||
+      needsEmailVerification ||
+      needsOnboarding ||
+      authModalOpen
+    ) {
+      return;
+    }
     if (firebaseUser && userProfile?.uid !== firebaseUser.uid) return;
 
     try {
@@ -426,7 +461,17 @@ function EchoWorkspace() {
     }
 
     setWelcomeOpen(true);
-  }, [authReady, firebaseUser?.uid, userProfile?.uid, showSplash, needsOnboarding, authModalOpen, welcomeStorageKey]);
+  }, [
+    authReady,
+    firebaseUser?.uid,
+    userProfile?.uid,
+    showSplash,
+    checkingProfile,
+    needsEmailVerification,
+    needsOnboarding,
+    authModalOpen,
+    welcomeStorageKey,
+  ]);
 
   const handleConfirmWelcome = useCallback(() => {
     setWelcomeOpen(false);
@@ -484,46 +529,49 @@ function EchoWorkspace() {
         {/* Zone 2: Concise single-line navigation links (tablet & desktop only) */}
         <nav
           aria-label="Main navigation"
-          className="hidden md:flex items-center gap-5 lg:gap-7 overflow-x-auto font-['Outfit',var(--font-display)] text-[15px] font-semibold tracking-[-0.01em]"
+          className="echo-header-nav hidden md:flex items-center gap-5 lg:gap-7 overflow-visible font-['Outfit',var(--font-display)] text-[15px] font-semibold tracking-[-0.01em]"
         >
           <button
             type="button"
+            data-active={activeTab === 'map' ? 'true' : 'false'}
             onClick={() => setActiveTab('map')}
-            className={`group relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:origin-center after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none ${
+            className={`echo-nav-tab relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
               activeTab === 'map'
-                ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400 after:scale-x-100'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300 after:scale-x-0 hover:after:scale-x-100'
+                ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300'
             }`}
           >
-            <span className="inline-block transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none">
+            <span className="echo-nav-tab-label inline-block">
               Live Map
             </span>
           </button>
           <button
             type="button"
+            data-active={activeTab === 'history' ? 'true' : 'false'}
             onClick={() => setActiveTab('history')}
-            className={`group relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:origin-center after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none ${
+            className={`echo-nav-tab relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
               activeTab === 'history'
-                ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400 after:scale-x-100'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300 after:scale-x-0 hover:after:scale-x-100'
+                ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300'
             }`}
           >
-            <span className="inline-block transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none">
+            <span className="echo-nav-tab-label inline-block">
               History
             </span>
           </button>
           {userProfile && (
             <button
               type="button"
+              data-active={activeTab === 'notifications' ? 'true' : 'false'}
               onClick={() => setActiveTab('notifications')}
               aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
-              className={`group relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:origin-center after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none ${
+              className={`echo-nav-tab relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
                 activeTab === 'notifications'
-                  ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400 after:scale-x-100'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300 after:scale-x-0 hover:after:scale-x-100'
+                  ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300'
               }`}
             >
-              <span className="inline-flex items-center gap-1.5 transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none">
+              <span className="echo-nav-tab-label inline-flex items-center gap-1.5">
                 <Bell className="w-4 h-4 shrink-0" />
                 <span>Notifications</span>
                 {unreadCount > 0 && (
@@ -537,14 +585,15 @@ function EchoWorkspace() {
           {userProfile && adminRecord?.active && (
             <button
               type="button"
+              data-active={activeTab === 'admin' ? 'true' : 'false'}
               onClick={() => setActiveTab('admin')}
-              className={`group relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:rounded-full after:origin-center after:transition-transform after:duration-200 after:ease-out motion-reduce:after:transition-none ${
+              className={`echo-nav-tab relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
                 activeTab === 'admin'
-                  ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400 after:scale-x-100'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300 after:scale-x-0 hover:after:scale-x-100'
+                  ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300'
               }`}
             >
-              <span className="inline-block transition-transform duration-200 ease-out group-hover:-translate-y-0.5 motion-reduce:transform-none">
+              <span className="echo-nav-tab-label inline-block">
                 Verification
               </span>
             </button>
@@ -759,7 +808,9 @@ function EchoWorkspace() {
             issues={issues}
             currentUser={userProfile}
             myLeaderDir={myLeaderDir}
+            adminRecord={adminRecord}
             onSelectIssue={(issue) => setSelectedIssue(issue)}
+            onIssueDeleted={() => setRefreshTick((t) => t + 1)}
           />
         )}
 
@@ -834,11 +885,17 @@ function EchoWorkspace() {
 
       {/* Sign In / Registration / Onboarding Modal */}
       <AuthOnboardingModal
-        open={authModalOpen || needsOnboarding}
+        open={authModalOpen || needsEmailVerification || needsOnboarding}
         reasonMessage={authPromptReason}
-        pendingFirebaseUser={needsOnboarding ? firebaseUser : null}
+        pendingFirebaseUser={needsEmailVerification || needsOnboarding ? firebaseUser : null}
+        emailVerified={emailVerified}
+        checkingProfile={checkingProfile}
+        onEmailVerified={() => {
+          setEmailVerified(Boolean(auth.currentUser?.emailVerified));
+          setRefreshTick((t) => t + 1);
+        }}
         onClose={() => {
-          if (!needsOnboarding) {
+          if (!needsEmailVerification && !needsOnboarding && !checkingProfile) {
             setAuthModalOpen(false);
             setAuthPromptReason(null);
           }

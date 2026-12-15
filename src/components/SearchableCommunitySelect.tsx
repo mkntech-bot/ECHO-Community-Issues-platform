@@ -6,6 +6,7 @@ import {searchInternationalPlaces, type GeocodeResult} from '../lib/echoLogic';
 
 export interface CommunitySelection {
   community: string;
+  region?: string;
   district?: string;
   lat?: number;
   lng?: number;
@@ -140,7 +141,14 @@ export function SearchableCommunitySelect({
     const seenNames = new Set(
       filteredLocal.map((item) => item.name.toLowerCase()),
     );
-    const out: Array<{name: string; subtitle: string; district: string; lat: number; lng: number}> = [];
+    const out: Array<{
+      name: string;
+      subtitle: string;
+      region: string;
+      district: string;
+      lat: number;
+      lng: number;
+    }> = [];
     for (const row of geoResults) {
       const name = (row.community || row.displayName.split(',')[0] || '').trim();
       if (!name || seenNames.has(name.toLowerCase())) continue;
@@ -148,6 +156,7 @@ export function SearchableCommunitySelect({
       out.push({
         name,
         subtitle: row.displayName,
+        region: row.region || region,
         district: row.district || district,
         lat: row.lat,
         lng: row.lng,
@@ -286,6 +295,7 @@ export function SearchableCommunitySelect({
                     onClick={() => {
                       onSelect({
                         community: place.name,
+                        region: place.region,
                         district: place.district,
                         lat: place.lat,
                         lng: place.lng,
@@ -331,7 +341,7 @@ export function SearchableCommunitySelect({
                   extraGeoResults.length === 0 &&
                   trimmedQuery.length < 2 && (
                     <div className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                      Type at least 2 characters to search communities in {region || country}.
+                      Type at least 2 characters to search any city, town, or neighborhood in {[region, country].filter(Boolean).join(', ')}.
                     </div>
                   )}
               </div>

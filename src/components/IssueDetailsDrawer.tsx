@@ -63,6 +63,7 @@ import {
   toggleCommentLike,
   toggleIssueLike,
 } from '../lib/echoService';
+import {formatAuthOrFirestoreError} from '../lib/firebase';
 import {UserAvatar} from './UserAvatar';
 
 interface IssueDetailsDrawerProps {
@@ -357,7 +358,7 @@ export function IssueDetailsDrawer({
       setUserLikedIssue(nowLiked);
       onIssueUpdated();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not update like.');
+      setActionError(formatAuthOrFirestoreError(err, 'Could not update like.'));
     } finally {
       setLikeBusy(false);
     }
@@ -397,7 +398,7 @@ export function IssueDetailsDrawer({
       setActionSuccess(parentComment ? 'Reply posted.' : 'Comment posted.');
       onIssueUpdated();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not post comment.');
+      setActionError(formatAuthOrFirestoreError(err, 'Could not post comment.'));
     } finally {
       setCommentBusy(false);
     }
@@ -431,7 +432,7 @@ export function IssueDetailsDrawer({
         ),
       );
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not update comment like.');
+      setActionError(formatAuthOrFirestoreError(err, 'Could not update comment like.'));
     }
   };
 
@@ -458,7 +459,7 @@ export function IssueDetailsDrawer({
       setActionSuccess('Comment reported for administrator review.');
       onIssueUpdated();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not report comment.');
+      setActionError(formatAuthOrFirestoreError(err, 'Could not report comment.'));
     } finally {
       setBusy(false);
     }
@@ -489,7 +490,7 @@ export function IssueDetailsDrawer({
       setActionSuccess('Comment removed from public view and author notified.');
       onIssueUpdated();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not remove comment.');
+      setActionError(formatAuthOrFirestoreError(err, 'Could not remove comment.'));
     } finally {
       setBusy(false);
     }
@@ -505,7 +506,7 @@ export function IssueDetailsDrawer({
       );
       onIssueUpdated();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not mark issue resolved.');
+      setActionError(formatAuthOrFirestoreError(err, 'Could not mark issue resolved.'));
     } finally {
       setBusy(false);
     }
@@ -519,7 +520,7 @@ export function IssueDetailsDrawer({
       onIssueUpdated();
       onClose();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not delete report.');
+      setActionError(formatAuthOrFirestoreError(err, 'Could not delete report.'));
       setBusy(false);
     }
   };
@@ -538,7 +539,7 @@ export function IssueDetailsDrawer({
       setActionSuccess(`Issue escalated to ${TIER_LABELS[next]}.`);
       onIssueUpdated();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not escalate issue.');
+      setActionError(formatAuthOrFirestoreError(err, 'Could not escalate issue.'));
     } finally {
       setBusy(false);
     }
@@ -566,7 +567,7 @@ export function IssueDetailsDrawer({
       setActionSuccess('Issue reported for moderation review.');
       onIssueUpdated();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Could not submit report.');
+      setActionError(formatAuthOrFirestoreError(err, 'Could not submit report.'));
     } finally {
       setBusy(false);
     }
@@ -602,7 +603,7 @@ export function IssueDetailsDrawer({
         onClose();
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Moderation action failed.');
+      setActionError(formatAuthOrFirestoreError(err, 'Moderation action failed.'));
     } finally {
       setBusy(false);
     }
@@ -657,7 +658,7 @@ export function IssueDetailsDrawer({
         'Reporter has been notified to update their unreachable telephone number.',
       );
     } catch (err) {
-      setContactError(err instanceof Error ? err.message : 'Could not flag phone number.');
+      setContactError(formatAuthOrFirestoreError(err, 'Could not flag phone number.'));
     } finally {
       setBusy(false);
     }
@@ -705,7 +706,7 @@ export function IssueDetailsDrawer({
         );
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Image upload failed.');
+      setActionError(formatAuthOrFirestoreError(err, 'Image upload failed.'));
     } finally {
       setUploadingPhotos(false);
       e.target.value = '';
@@ -735,7 +736,7 @@ export function IssueDetailsDrawer({
       onIssueUpdated();
     } catch (err) {
       setActionError(
-        err instanceof Error ? err.message : 'Could not attach images to report.',
+        formatAuthOrFirestoreError(err, 'Could not attach images to report.'),
       );
     } finally {
       setBusy(false);

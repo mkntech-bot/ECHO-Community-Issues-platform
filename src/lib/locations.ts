@@ -1,3 +1,7 @@
+import {WORLD_COUNTRIES, type WorldCountryMeta} from './worldCountries';
+
+export {WORLD_COUNTRIES, type WorldCountryMeta};
+
 export interface CommunityCoord {
   name: string;
   lat: number;
@@ -1194,6 +1198,24 @@ export function getCommunitiesForRegion(
   return out;
 }
 
+export function findCountryMeta(countryName: string): WorldCountryMeta | null {
+  const normalized = countryName.trim().toLowerCase();
+  if (!normalized) return null;
+
+  const detailed = INTERNATIONAL_LOCATIONS.find(
+    (item) => item.name.toLowerCase() === normalized,
+  );
+  if (detailed) {
+    return {
+      name: detailed.name,
+      dialCode: detailed.dialCode,
+      center: detailed.center,
+    };
+  }
+
+  return WORLD_COUNTRIES.find((item) => item.name.toLowerCase() === normalized) || null;
+}
+
 export function findCommunityCoords(
   countryName: string,
   regionName: string,
@@ -1204,7 +1226,11 @@ export function findCommunityCoords(
   const c = INTERNATIONAL_LOCATIONS.find(
     (item) => item.name.toLowerCase() === countryName.trim().toLowerCase(),
   );
-  if (!c) return null;
+  if (!c) {
+    if (exactOnly) return null;
+    const worldMatch = findCountryMeta(countryName);
+    return worldMatch ? {lat: worldMatch.center[0], lng: worldMatch.center[1]} : null;
+  }
 
   for (const reg of c.regions) {
     if (regionName && reg.name.toLowerCase() !== regionName.trim().toLowerCase()) continue;

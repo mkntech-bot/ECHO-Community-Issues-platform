@@ -17,6 +17,10 @@ import {
 } from '../lib/echoLogic';
 import {createCommunityIssue} from '../lib/echoService';
 import {analyzeIssueDraftWithAi, type DraftAnalysisResponse} from '../lib/echoAgentClient';
+import {formatAuthOrFirestoreError} from '../lib/firebase';
+import {INTERNATIONAL_LOCATIONS} from '../lib/locations';
+import {SearchableCommunitySelect} from './SearchableCommunitySelect';
+import {SearchableCountrySelect} from './SearchableCountrySelect';
 
 interface ReportIssueModalProps {
   open: boolean;
@@ -92,6 +96,47 @@ export function ReportIssueModal({
 
   if (!open || !currentUser) return null;
 
+  const selectedCountry = INTERNATIONAL_LOCATIONS.find(
+    (c) => c.name.toLowerCase() === country.trim().toLowerCase(),
+  );
+  const selectedRegion = selectedCountry?.regions.find(
+    (r) => r.name.toLowerCase() === region.trim().toLowerCase(),
+  );
+
+  const handleCountryChange = (nextCountry: string) => {
+    setCountry(nextCountry);
+    const entry = INTERNATIONAL_LOCATIONS.find(
+      (c) => c.name.toLowerCase() === nextCountry.trim().toLowerCase(),
+    );
+    if (entry && entry.regions[0]) {
+      const r = entry.regions[0];
+      const d = r.districts[0];
+      const cm = d?.communities[0];
+      setRegion(r.name);
+      setDistrict(d?.name || '');
+      setCommunity(cm?.name || '');
+    } else {
+      setRegion('');
+      setDistrict('');
+      setCommunity('');
+    }
+  };
+
+  const handleRegionChange = (nextRegion: string) => {
+    setRegion(nextRegion);
+    const r = selectedCountry?.regions.find((item) => item.name === nextRegion);
+    const d = r?.districts[0];
+    const cm = d?.communities[0];
+    setDistrict(d?.name || '');
+    setCommunity(cm?.name || '');
+  };
+
+  const handleDistrictChange = (nextDistrict: string) => {
+    setDistrict(nextDistrict);
+    const d = selectedRegion?.districts.find((item) => item.name === nextDistrict);
+    setCommunity(d?.communities[0]?.name || '');
+  };
+
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -112,7 +157,7 @@ export function ReportIssueModal({
       }
       setPhotoUrls((prev) => [...prev, ...uploaded].slice(0, LIMITS.MAX_PHOTOS));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Photo upload failed.');
+      setError(formatAuthOrFirestoreError(err, 'Photo upload failed.'));
     } finally {
       setUploadingPhoto(false);
       e.target.value = '';
@@ -193,7 +238,7 @@ export function ReportIssueModal({
       onCreated();
       resetAndClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not submit issue.');
+      setError(formatAuthOrFirestoreError(err, 'Could not submit issue.'));
     } finally {
       setSubmitting(false);
     }
@@ -483,47 +528,109 @@ export function ReportIssueModal({
               {/* Readable location details (supplementary to map pin) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Country *</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={LIMITS.MAX_COUNTRY_LEN}
+                  <label
+                    htmlFor="report-country"
+                    className="block text-xs text-slate-600 dark:text-slate-400 mb-1"
+                  >
+                    Country *
+                  </label>
+                  <SearchableCountrySelect
+                    id="report-country"
                     value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                    onSelect={handleCountryChange}
                   />
                 </div>
                 <div>
                   <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Region / State *</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={LIMITS.MAX_REGION_LEN}
-                    value={region}
-                    onChange={(e) => setRegion(e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
-                  />
+                  {selectedCountry && selectedCountry.regions.length > 0 ? (
+                    <select
+                      value={region}
+                      onChange={(e) => handleRegionChange(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                    >
+                      {region &&
+                        !selectedCountry.regions.some(
+                          (r) => r.name.toLowerCase() === region.trim().toLowerCase(),
+                        ) && (
+                          <option value={region}>{region}</option>
+                        )}
+                      {selectedCountry.regions.map((r) => (
+                        <option key={r.name} value={r.name}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      required
+                      maxLength={LIMITS.MAX_REGION_LEN}
+                      value={region}
+                      onChange={(e) => setRegion(e.target.value)}
+                      placeholder="e.g., State / Region / Province"
+                      className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                    />
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">District / Municipality *</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={LIMITS.MAX_AREA_LEN}
-                    value={district}
-                    onChange={(e) => setDistrict(e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
-                  />
+                  {selectedRegion && selectedRegion.districts.length > 0 ? (
+                    <select
+                      value={district}
+                      onChange={(e) => handleDistrictChange(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                    >
+                      {district &&
+                        !selectedRegion.districts.some(
+                          (d) => d.name.toLowerCase() === district.trim().toLowerCase(),
+                        ) && (
+                          <option value={district}>{district}</option>
+                        )}
+                      {selectedRegion.districts.map((d) => (
+                        <option key={d.name} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      required
+                      maxLength={LIMITS.MAX_AREA_LEN}
+                      value={district}
+                      onChange={(e) => setDistrict(e.target.value)}
+                      placeholder="e.g., District / City / Municipality"
+                      className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                    />
+                  )}
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Community *</label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={LIMITS.MAX_AREA_LEN}
+                  <label
+                    htmlFor="report-community"
+                    className="block text-xs text-slate-600 dark:text-slate-400 mb-1"
+                  >
+                    Community *
+                  </label>
+                  <SearchableCommunitySelect
+                    id="report-community"
+                    country={country}
+                    region={region}
+                    district={district}
                     value={community}
-                    onChange={(e) => setCommunity(e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                    onSelect={(sel) => {
+                      setCommunity(sel.community);
+                      if (!selectedCountry && sel.region && !region.trim()) {
+                        setRegion(sel.region);
+                      }
+                      if (
+                        sel.district &&
+                        selectedRegion?.districts.some((d) => d.name === sel.district)
+                      ) {
+                        setDistrict(sel.district);
+                      } else if (!selectedRegion && sel.district && !district.trim()) {
+                        setDistrict(sel.district);
+                      }
+                    }}
                   />
                 </div>
                 <div>

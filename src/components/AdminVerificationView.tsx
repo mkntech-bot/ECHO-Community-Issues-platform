@@ -27,7 +27,8 @@ import {
   seedCompetitionDemoData,
   setCountryAdminActive,
 } from '../lib/echoService';
-import {INTERNATIONAL_LOCATIONS} from '../lib/locations';
+import {formatAuthOrFirestoreError} from '../lib/firebase';
+import {WORLD_COUNTRIES} from '../lib/locations';
 
 interface AdminVerificationViewProps {
   currentUser: UserProfile;
@@ -183,7 +184,7 @@ export function AdminVerificationView({
       setStatusMessage(`Application for ${app.applicantName} updated to ${decision.replace('_', ' ')}.`);
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Review action failed.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Review action failed.'));
     } finally {
       setBusyId(null);
     }
@@ -216,7 +217,7 @@ export function AdminVerificationView({
       );
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not remove comment.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Could not remove comment.'));
     } finally {
       setBusyId(null);
     }
@@ -237,7 +238,7 @@ export function AdminVerificationView({
       setStatusMessage('Moderation report dismissed.');
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not dismiss report.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Could not dismiss report.'));
     } finally {
       setBusyId(null);
     }
@@ -276,7 +277,7 @@ export function AdminVerificationView({
       );
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Moderation action failed.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Moderation action failed.'));
     } finally {
       setBusyId(null);
     }
@@ -292,7 +293,7 @@ export function AdminVerificationView({
       setStatusMessage(`Report "${issue.title}" permanently deleted from map and database.`);
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not delete report.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Could not delete report.'));
     } finally {
       setBusyId(null);
     }
@@ -348,7 +349,7 @@ export function AdminVerificationView({
       );
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not create invitation.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Could not create invitation.'));
     } finally {
       setBusyId(null);
     }
@@ -369,7 +370,7 @@ export function AdminVerificationView({
       );
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not update administrator status.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Could not update administrator status.'));
     } finally {
       setBusyId(null);
     }
@@ -385,7 +386,7 @@ export function AdminVerificationView({
       setStatusMessage(`Removed Country Admin ${adm.name} (${adm.assignedCountry}).`);
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not remove administrator.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Could not remove administrator.'));
     } finally {
       setBusyId(null);
     }
@@ -406,7 +407,7 @@ export function AdminVerificationView({
       }
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Could not update invitation.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Could not update invitation.'));
     } finally {
       setBusyId(null);
     }
@@ -426,7 +427,7 @@ export function AdminVerificationView({
       );
       onRefresh();
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Demo seeding failed.');
+      setErrorMessage(formatAuthOrFirestoreError(err, 'Demo seeding failed.'));
     } finally {
       setBusyId(null);
     }
@@ -1104,7 +1105,7 @@ export function AdminVerificationView({
                   className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
                 />
                 <datalist id="echo-country-options">
-                  {INTERNATIONAL_LOCATIONS.map((c) => (
+                  {WORLD_COUNTRIES.map((c) => (
                     <option key={c.name} value={c.name} />
                   ))}
                 </datalist>
