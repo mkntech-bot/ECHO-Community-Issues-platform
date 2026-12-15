@@ -114,6 +114,14 @@ export function WelcomeSummaryModal({open, onConfirm}: WelcomeSummaryModalProps)
                 Follow available updates and evidence as an issue moves from report to resolution.
               </p>
             </div>
+            <div className="py-2.5">
+              <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                In-app Notifications
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                Check your notification center for updates and activity related to your reports and the issues you follow.
+              </p>
+            </div>
           </div>
 
           <p className="rounded-lg border border-blue-200 dark:border-sky-500/30 bg-blue-50/75 dark:bg-[#11203d] px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white">
