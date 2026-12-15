@@ -132,13 +132,6 @@ function EchoWorkspace() {
   const [pickedCoords, setPickedCoords] = useState<{lat: number; lng: number} | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
-  const [welcomePending, setWelcomePending] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(WELCOME_SUMMARY_STORAGE_KEY) !== '1';
-    } catch {
-      return true;
-    }
-  });
 
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -413,24 +406,35 @@ function EchoWorkspace() {
     setReportModalOpen(true);
   }, []);
 
-  const needsOnboarding = Boolean(authReady && firebaseUser && !userProfile);
+  const needsOnboarding = Boolean(authReady && firebaseUser && userProfile?.uid !== firebaseUser.uid);
+
+  // Track the welcome acknowledgement per account, with a separate guest key.
+  // This prevents one person dismissing it for everyone who shares the same browser.
+  const welcomeStorageKey = WELCOME_SUMMARY_STORAGE_KEY + ':' + (firebaseUser?.uid || 'guest');
 
   useEffect(() => {
-    if (!welcomePending || showSplash || !authReady || needsOnboarding || authModalOpen) {
-      return;
+    if (!authReady || showSplash || needsOnboarding || authModalOpen) return;
+
+    try {
+      if (localStorage.getItem(welcomeStorageKey) === '1') {
+        setWelcomeOpen(false);
+        return;
+      }
+    } catch {
+      // If storage is unavailable, show the welcome summary for this visit.
     }
+
     setWelcomeOpen(true);
-  }, [welcomePending, showSplash, authReady, needsOnboarding, authModalOpen]);
+  }, [authReady, firebaseUser?.uid, showSplash, needsOnboarding, authModalOpen, welcomeStorageKey]);
 
   const handleConfirmWelcome = useCallback(() => {
     setWelcomeOpen(false);
-    setWelcomePending(false);
     try {
-      localStorage.setItem(WELCOME_SUMMARY_STORAGE_KEY, '1');
+      localStorage.setItem(welcomeStorageKey, '1');
     } catch {
       // Ignore storage failures
     }
-  }, []);
+  }, [welcomeStorageKey]);
   const isVerifiedLeader = Boolean(
     userProfile && (myLeaderDir?.active || userProfile.leaderStatus === 'verified'),
   );
