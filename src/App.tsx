@@ -44,6 +44,9 @@ import {EchoWordmark} from './components/EchoWordmark';
 import {UserAvatar} from './components/UserAvatar';
 import {WhatsAppChannelButton} from './components/WhatsAppChannelButton';
 import {EchoAssistantDrawer} from './components/EchoAssistantDrawer';
+import {WelcomeSummaryModal} from './components/WelcomeSummaryModal';
+
+const WELCOME_SUMMARY_STORAGE_KEY = 'echo_welcome_summary_v1';
 
 type ActiveTab = EchoTab;
 
@@ -128,6 +131,14 @@ function EchoWorkspace() {
   const [pickLocationMode, setPickLocationMode] = useState(false);
   const [pickedCoords, setPickedCoords] = useState<{lat: number; lng: number} | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [welcomePending, setWelcomePending] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(WELCOME_SUMMARY_STORAGE_KEY) !== '1';
+    } catch {
+      return true;
+    }
+  });
 
   const [refreshTick, setRefreshTick] = useState(0);
 
@@ -403,6 +414,23 @@ function EchoWorkspace() {
   }, []);
 
   const needsOnboarding = Boolean(authReady && firebaseUser && !userProfile);
+
+  useEffect(() => {
+    if (!welcomePending || showSplash || !authReady || needsOnboarding || authModalOpen) {
+      return;
+    }
+    setWelcomeOpen(true);
+  }, [welcomePending, showSplash, authReady, needsOnboarding, authModalOpen]);
+
+  const handleConfirmWelcome = useCallback(() => {
+    setWelcomeOpen(false);
+    setWelcomePending(false);
+    try {
+      localStorage.setItem(WELCOME_SUMMARY_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
   const isVerifiedLeader = Boolean(
     userProfile && (myLeaderDir?.active || userProfile.leaderStatus === 'verified'),
   );
@@ -838,7 +866,12 @@ function EchoWorkspace() {
         onOpenAiAssistant={() => setAssistantOpen(true)}
       />
 
-      {!pickLocationMode && !assistantOpen && !reportModalOpen && !mobileNavOpen && !selectedIssue && (
+      {!pickLocationMode &&
+        !assistantOpen &&
+        !reportModalOpen &&
+        !mobileNavOpen &&
+        !selectedIssue &&
+        !welcomeOpen && (
         <button
           type="button"
           onClick={() => setAssistantOpen(true)}
@@ -857,6 +890,8 @@ function EchoWorkspace() {
         onClose={() => setAssistantOpen(false)}
         onOpenIssue={(issue) => setSelectedIssue(issue)}
       />
+
+      <WelcomeSummaryModal open={welcomeOpen} onConfirm={handleConfirmWelcome} />
 
       {showSplash && (
         <EchoSplashScreen
