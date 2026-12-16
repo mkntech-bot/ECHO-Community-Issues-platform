@@ -28,6 +28,7 @@ import {collection, deleteDoc, doc, getDocs, limit, query, serverTimestamp, upda
 import {UserAvatar} from './UserAvatar';
 import {SearchableCommunitySelect} from './SearchableCommunitySelect';
 import {SearchableCountrySelect} from './SearchableCountrySelect';
+import {PWAInstallButton} from './PWAInstallControls';
 
 interface AccountLeaderViewProps {
   user: UserProfile;
@@ -304,13 +305,16 @@ export function AccountLeaderView({
             Manage your theme appearance, preferred community map location, private contact number, or apply for human-verified leader status.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => (onSignOut ? onSignOut() : void signOut(auth))}
-          className="min-h-[40px] px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-[#2a436e] bg-white dark:bg-[#11203d] rounded-lg hover:bg-slate-50 dark:hover:bg-[#172a50] self-start whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
-        >
-          Sign Out
-        </button>
+        <div className="flex items-center gap-2 self-start shrink-0">
+          <PWAInstallButton variant="compact" />
+          <button
+            type="button"
+            onClick={() => (onSignOut ? onSignOut() : void signOut(auth))}
+            className="min-h-[40px] px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-[#2a436e] bg-white dark:bg-[#11203d] rounded-lg hover:bg-slate-50 dark:hover:bg-[#172a50] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+          >
+            Sign Out
+          </button>
+        </div>
       </div>
 
       {/* Verified Leader Credential Card */}

@@ -353,3 +353,94 @@ html.dark .echo-header-nav .echo-nav-tab[data-active="false"]:hover {
   }
 }
 
+@keyframes echo-install-sheen {
+  0%,
+  55% {
+    transform: translateX(-160%) skewX(-22deg);
+    opacity: 0;
+  }
+  65% {
+    opacity: 0.75;
+  }
+  88% {
+    transform: translateX(280%) skewX(-22deg);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(280%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes echo-install-arrow-drop {
+  0%,
+  100% {
+    transform: translateY(-1.25px);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateY(1.35px);
+    opacity: 1;
+  }
+}
+
+@keyframes echo-install-signal {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.echo-install-btn {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease, border-color 200ms ease, background-color 200ms ease;
+}
+
+.echo-install-btn:hover {
+  transform: translateY(-1.5px);
+  border-color: rgba(29, 78, 216, 0.55);
+  box-shadow: 0 6px 18px -4px rgba(29, 78, 216, 0.24);
+}
+
+html.dark .echo-install-btn:hover {
+  border-color: rgba(56, 189, 248, 0.75);
+  box-shadow: 0 6px 20px -4px rgba(56, 189, 248, 0.32);
+}
+
+.echo-install-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.echo-install-sheen {
+  animation: echo-install-sheen 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.echo-install-arrow {
+  animation: echo-install-arrow-drop 1.7s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.echo-install-signal {
+  transform-origin: 18px 6px;
+  animation: echo-install-signal 2.1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .echo-install-btn {
+    transition: none;
+  }
+  .echo-install-btn:hover {
+    transform: none;
+  }
+  .echo-install-sheen,
+  .echo-install-arrow,
+  .echo-install-signal {
+    animation: none;
+  }
+}

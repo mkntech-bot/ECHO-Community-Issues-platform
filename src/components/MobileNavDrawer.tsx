@@ -4,6 +4,7 @@ import {TIER_LABELS, type UserProfile, type VerifiedLeaderDirectory} from '../li
 import {EchoWordmark} from './EchoWordmark';
 import {UserAvatar} from './UserAvatar';
 import {WhatsAppChannelButton} from './WhatsAppChannelButton';
+import {PWAInstallButton} from './PWAInstallControls';
 
 export type EchoTab = 'map' | 'history' | 'notifications' | 'account' | 'admin';
 
@@ -249,6 +250,7 @@ export function MobileNavDrawer({
               <span>ECHO AI Assistant</span>
             </button>
           )}
+          <PWAInstallButton variant="drawer" onAction={onClose} />
           <WhatsAppChannelButton variant="drawer" onClick={onClose} />
 
           <button

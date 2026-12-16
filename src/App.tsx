@@ -50,6 +50,7 @@ import {
   SignOutGoodbyeOverlay,
   type GoodbyeUserSnapshot,
 } from './components/SignOutGoodbyeOverlay';
+import {OfflineIndicator, PWAInstallButton} from './components/PWAInstallControls';
 
 const WELCOME_SUMMARY_STORAGE_KEY = 'echo_welcome_summary_v1';
 
@@ -98,6 +99,10 @@ function EchoWorkspace() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', theme === 'dark' ? '#0b162c' : '#ffffff');
+    }
     try {
       localStorage.setItem('echo_theme', theme);
     } catch {
@@ -660,8 +665,9 @@ function EchoWorkspace() {
           )}
         </nav>
 
-        {/* Zone 3: WhatsApp Channel + Mobile bell + Desktop Account Menu / Sign In + Primary Report CTA */}
+        {/* Zone 3: Install App + WhatsApp Channel + Mobile bell + Desktop Account Menu / Sign In + Primary Report CTA */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <PWAInstallButton variant="header" />
           <WhatsAppChannelButton variant="header" />
 
           {userProfile && (
@@ -669,11 +675,11 @@ function EchoWorkspace() {
               type="button"
               onClick={() => setActiveTab('notifications')}
               aria-label={`Open notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
-              className="md:hidden relative min-h-[36px] min-w-[36px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-[#1e3358] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+              className="md:hidden relative min-h-[42px] min-w-[42px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
             >
-              <Bell className="w-4 h-4" />
+              <Bell className="w-[21px] h-[21px] sm:w-[22px] sm:h-[22px]" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white font-mono-tabular text-[10px] font-semibold flex items-center justify-center">
+                <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white font-mono-tabular text-[10px] font-semibold flex items-center justify-center">
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
@@ -1024,6 +1030,8 @@ function EchoWorkspace() {
         onGoToLiveMap={handleGoToLiveMapFromGoodbye}
         onSignBackIn={handleSignBackInFromGoodbye}
       />
+
+      <OfflineIndicator />
 
       {showSplash && (
         <EchoSplashScreen
