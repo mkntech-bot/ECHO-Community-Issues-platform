@@ -1057,7 +1057,7 @@ export async function executeAgentTool(
     return {
       platform: 'ECHO Community Issues Platform',
       creator:
-        'Christopher Ainoo — young Ghanaian developer, aspiring inventor, and Peer Guide at Swedru Senior High School (SWESCO) in Ghana.',
+        'Christopher Ainoo — young Ghanaian developer and Form 1 (SHS 1) student & Peer Guide at Swedru Senior High School (SWESCO) in Ghana.',
       creatorProfile: PUBLIC_CREATOR_GUIDE,
       categories: ECHO_ISSUE_CATEGORIES.map((c) => ({name: c, description: ECHO_CATEGORY_HELPERS[c]})),
       workflows: {

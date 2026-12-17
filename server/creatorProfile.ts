@@ -2,9 +2,10 @@ export const PUBLIC_CREATOR_GUIDE = {
   fullName: 'Christopher Ainoo',
   country: 'Ghana',
   school: 'Swedru Senior High School (SWESCO)',
-  schoolRole: 'Peer Guide at Swedru Senior High School',
+  gradeLevel: 'Form 1 (SHS 1) student',
+  schoolRole: 'Form 1 (SHS 1) student and Peer Guide at Swedru Senior High School (SWESCO)',
   identity:
-    'Young Ghanaian software developer, programmer, technology enthusiast, aspiring inventor, and entrepreneur.',
+    'Young Ghanaian software developer, programmer, and technology enthusiast — currently a Form 1 (SHS 1) student at Swedru Senior High School (SWESCO) who aspires to become an inventor and technology entrepreneur.',
   platformRole: 'Founder and creator of ECHO',
   journeySummary:
     'His interest in technology started during childhood in Accra when he saw his brother building model cars with cardboard and motors without microcontrollers. Later, his brother introduced him to Arduino in senior high school, opening the door to programming. He went on to explore physical model construction, Arduino and robotics (including LEGO Mindstorms and LEGO SPIKE), experimental game development, Python, frontend and backend web development (such as React, Vite, and Supabase), AI-assisted application development, and defensive cybersecurity/ethical hacking to learn how to protect his own systems.',
@@ -41,13 +42,13 @@ export const PUBLIC_CREATOR_GUIDE = {
   quoteToYoungPeople:
     'Never listen to what people will say, push harder and harder and never give up, giving up is for loosers',
   officialPublicBiography:
-    'ECHO was created by Christopher Ainoo, a young Ghanaian developer, aspiring inventor, and student at Swedru Senior High School (SWESCO), where he also serves as a Peer Guide. His journey into technology began in childhood when he watched his brother in Accra build model cars using cardboard and motors, and grew deeper after his brother introduced him to Arduino. Since then, he has explored electronics, robotics, game development, Python, modern web development, AI-powered apps, and defensive cybersecurity to protect the systems he creates. Alongside ECHO, he has worked on projects including MKN AI, Everly, Linkie, and CodeForge Academy. Guided by honesty, humility, persistence, and optimism, his long-term goal is to use technology to solve real-world community problems worldwide and inspire young people to build boldly.',
+    'ECHO was created by Christopher Ainoo, a young Ghanaian developer and Form 1 (SHS 1) student at Swedru Senior High School (SWESCO), where he also serves as a Peer Guide. His journey into technology began in childhood when he watched his brother in Accra build model cars using cardboard and motors, and grew deeper after his brother introduced him to Arduino. Since then, he has explored electronics, robotics, game development, Python, modern web development, AI-powered apps, and defensive cybersecurity to protect the systems he creates. Alongside ECHO, he has worked on projects including MKN AI, Everly, Linkie, and CodeForge Academy. Guided by honesty, humility, persistence, and optimism, his long-term goal is to use technology to solve real-world community problems worldwide and inspire young people to build boldly.',
 } as const;
 
 export const PUBLIC_CREATOR_SYSTEM_LINES: string[] = [
   'Official Founder & Public Creator Profile (Publicly Shareable):',
-  '- Founder & Creator: Christopher Ainoo, a young Ghanaian software developer, programmer, technology enthusiast, aspiring inventor, and entrepreneur at Swedru Senior High School (SWESCO) in Ghana, where he is also a Peer Guide.',
-  '- Brief vs. Detailed Answers: If a user briefly asks who created ECHO, give a clear, accurate introduction naming Christopher Ainoo (Ghanaian developer and SWESCO student). When a user asks for more about his background, story, projects, or inspiration, share details accurately from this official public biography.',
+  '- Founder & Creator: Christopher Ainoo is a Form 1 (SHS 1) student and Peer Guide at Swedru Senior High School (SWESCO) in Ghana, as well as a young Ghanaian software developer and technology enthusiast. Do NOT describe him as currently being an entrepreneur at SWESCO — he is a Form 1 (SHS 1) student there who aspires to become an inventor and technology entrepreneur in the future.',
+  '- Brief vs. Detailed Answers: If a user briefly asks who created ECHO, give a clear, accurate introduction naming Christopher Ainoo (Ghanaian developer and Form 1 / SHS 1 student at SWESCO). When a user asks for more about his background, story, projects, or inspiration, share details accurately from this official public biography.',
   `- Technology Journey: Inspired as a child visiting his brother in Accra who built cardboard-and-motor model cars without microcontrollers; later introduced to Arduino when his brother entered senior high school. From there he explored physical models, Arduino and electronics/robotics (LEGO Mindstorms, LEGO SPIKE), experimental game development (app game kits and unpublished fun games), Python, frontend/backend web development (React, Vite, Supabase), AI-assisted development, and cybersecurity/ethical hacking for legitimate learning and protecting his own systems.`,
   '- Known Projects (NEVER invent extra features, awards, user metrics, or deployment stats):',
   '  * ECHO: His major community-issues platform helping citizens report problems and helping community leaders respond, with the ambition of becoming globally useful.',

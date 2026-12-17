@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react';
-import {ExternalLink, EyeOff, Loader2, MoreVertical, RotateCcw, Search, Trash2, X} from 'lucide-react';
+import {ExternalLink, EyeOff, Loader2, MoreVertical, RotateCcw, Search, Trash2} from 'lucide-react';
 import {
   type AdminRecord,
   type CommunityIssue,
@@ -18,6 +18,7 @@ import {
 import {deleteCommunityIssue} from '../lib/echoService';
 import {formatAuthOrFirestoreError} from '../lib/firebase';
 import {ErrorPopupModal} from './ErrorPopupModal';
+import {StatusToast} from './StatusToast';
 
 const HIDDEN_HISTORY_STORAGE_PREFIX = 'echo_hidden_history_v1:';
 
@@ -146,10 +147,9 @@ export function IssueHistoryView({
     setActionError(null);
     setActionMessage(null);
     try {
-      const deletedTitle = confirmDeleteIssue.title;
       await deleteCommunityIssue(confirmDeleteIssue.id);
       setConfirmDeleteIssue(null);
-      setActionMessage(`Report "${deletedTitle}" deleted permanently.`);
+      setActionMessage('Report deleted permanently');
       onIssueDeleted?.();
     } catch (err) {
       setActionError(formatAuthOrFirestoreError(err, 'Could not delete report.'));
@@ -393,19 +393,10 @@ export function IssueHistoryView({
         </div>
       </div>
 
-      {actionMessage && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-2">
-          <span>{actionMessage}</span>
-          <button
-            type="button"
-            onClick={() => setActionMessage(null)}
-            aria-label="Dismiss message"
-            className="text-emerald-700 dark:text-emerald-300 hover:opacity-75 shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      <StatusToast
+        message={actionMessage}
+        onDismiss={() => setActionMessage(null)}
+      />
       <ErrorPopupModal
         message={actionError}
         onClose={() => setActionError(null)}

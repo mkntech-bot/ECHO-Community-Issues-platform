@@ -30,6 +30,7 @@ import {
 import {formatAuthOrFirestoreError} from '../lib/firebase';
 import {WORLD_COUNTRIES} from '../lib/locations';
 import {ErrorPopupModal} from './ErrorPopupModal';
+import {StatusToast} from './StatusToast';
 
 interface AdminVerificationViewProps {
   currentUser: UserProfile;
@@ -533,11 +534,10 @@ export function AdminVerificationView({
         )}
       </div>
 
-      {statusMessage && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-900 dark:text-emerald-200">
-          {statusMessage}
-        </div>
-      )}
+      <StatusToast
+        message={statusMessage}
+        onDismiss={() => setStatusMessage(null)}
+      />
       <ErrorPopupModal
         message={errorMessage}
         onClose={() => setErrorMessage(null)}

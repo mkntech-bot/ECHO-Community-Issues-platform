@@ -1,6 +1,4 @@
 import {useEffect, useState} from 'react';
-import {createPortal} from 'react-dom';
-import {AnimatePresence, motion} from 'motion/react';
 import {Bell, Check, CheckCheck, ExternalLink, MoreVertical, RotateCcw, Trash2} from 'lucide-react';
 import type {AdminInvite, AppNotification, CommunityIssue} from '../lib/echoTypes';
 import {formatShortDate} from '../lib/echoLogic';
@@ -14,6 +12,7 @@ import {
 } from '../lib/echoService';
 import {formatAuthOrFirestoreError} from '../lib/firebase';
 import {ErrorPopupModal} from './ErrorPopupModal';
+import {StatusToast} from './StatusToast';
 
 interface NotificationsViewProps {
   notifications: AppNotification[];
@@ -83,12 +82,6 @@ export function NotificationsView({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [openMenuId]);
-
-  useEffect(() => {
-    if (!feedback) return;
-    const timer = window.setTimeout(() => setFeedback(null), 2600);
-    return () => window.clearTimeout(timer);
-  }, [feedback]);
 
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
   const readCount = notifications.filter((n) => n.read).length;
@@ -293,28 +286,10 @@ export function NotificationsView({
         onClose={() => setNoticeError(null)}
       />
 
-      {typeof document !== 'undefined' &&
-        createPortal(
-          <AnimatePresence>
-            {feedback && (
-              <div className="fixed bottom-5 inset-x-0 z-[740] flex justify-center px-4 pointer-events-none">
-                <motion.div
-                  role="status"
-                  aria-live="polite"
-                  initial={{opacity: 0, y: 10, scale: 0.96}}
-                  animate={{opacity: 1, y: 0, scale: 1}}
-                  exit={{opacity: 0, y: 8, scale: 0.96}}
-                  transition={{duration: 0.16, ease: 'easeOut'}}
-                  className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/95 dark:bg-[#0f2347] text-white border border-slate-700/70 dark:border-sky-400/30 shadow-lg text-xs font-medium w-fit max-w-full"
-                >
-                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span>{feedback}</span>
-                </motion.div>
-              </div>
-            )}
-          </AnimatePresence>,
-          document.body,
-        )}
+      <StatusToast
+        message={feedback}
+        onDismiss={() => setFeedback(null)}
+      />
 
       {/* Pending Country Admin Invitations */}
       {pendingInvites.length > 0 && (
