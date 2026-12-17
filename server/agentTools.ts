@@ -7,6 +7,7 @@ import {
 } from './firebaseAuthAndRest.ts';
 import {sanitizeInternalErrorMessage, sanitizeUserFacingText} from './responseSanitizer.ts';
 import {generateEchoContentWithFallback} from './geminiModelFallback.ts';
+import {PUBLIC_CREATOR_GUIDE} from './creatorProfile.ts';
 
 export const ECHO_ISSUE_CATEGORIES = [
   'Roads & Bridges',
@@ -827,14 +828,14 @@ export async function analyzeReportDraftStructured(params: {
 const declGetPlatformGuide: FunctionDeclaration = {
   name: 'getPlatformGuide',
   description:
-    'Retrieve official documentation on how ECHO works, issue categories, map workflow, community confirmations, 14-day escalation rules, privacy rules, and verified leader verification.',
+    'Retrieve official documentation on how ECHO works, its founder/creator Christopher Ainoo (public biography, SWESCO background, and projects), issue categories, map workflow, community confirmations, 14-day escalation rules, privacy rules, and verified leader verification.',
   parameters: {
     type: Type.OBJECT,
     properties: {
       topic: {
         type: Type.STRING,
         description:
-          'Optional topic: categories, reporting, escalation, privacy, leaders, or overview.',
+          'Optional topic: creator, founder, categories, reporting, escalation, privacy, leaders, or overview.',
       },
     },
   },
@@ -1055,6 +1056,9 @@ export async function executeAgentTool(
   if (name === 'getPlatformGuide') {
     return {
       platform: 'ECHO Community Issues Platform',
+      creator:
+        'Christopher Ainoo — young Ghanaian developer, aspiring inventor, and Peer Guide at Swedru Senior High School (SWESCO) in Ghana.',
+      creatorProfile: PUBLIC_CREATOR_GUIDE,
       categories: ECHO_ISSUE_CATEGORIES.map((c) => ({name: c, description: ECHO_CATEGORY_HELPERS[c]})),
       workflows: {
         reporting:

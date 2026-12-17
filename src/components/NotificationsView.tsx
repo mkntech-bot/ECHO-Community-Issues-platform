@@ -1,15 +1,19 @@
 import {useEffect, useState} from 'react';
+import {createPortal} from 'react-dom';
+import {AnimatePresence, motion} from 'motion/react';
 import {Bell, Check, CheckCheck, ExternalLink, MoreVertical, RotateCcw, Trash2} from 'lucide-react';
 import type {AdminInvite, AppNotification, CommunityIssue} from '../lib/echoTypes';
 import {formatShortDate} from '../lib/echoLogic';
 import {
   acceptPendingAdminInvite,
   deleteNotification,
+  fetchIssueById,
   markAllNotificationsRead,
   markNotificationRead,
   respondWeeklyCheckIn,
 } from '../lib/echoService';
 import {formatAuthOrFirestoreError} from '../lib/firebase';
+import {ErrorPopupModal} from './ErrorPopupModal';
 
 interface NotificationsViewProps {
   notifications: AppNotification[];
@@ -54,6 +58,8 @@ export function NotificationsView({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
+  const [openingNotifId, setOpeningNotifId] = useState<string | null>(null);
+  const [fetchedIssuesMap, setFetchedIssuesMap] = useState<Record<string, CommunityIssue | null>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
   const [noticeError, setNoticeError] = useState<string | null>(null);
 
@@ -77,6 +83,12 @@ export function NotificationsView({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [openMenuId]);
+
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
 
   const unreadIds = notifications.filter((n) => !n.read).map((n) => n.id);
   const readCount = notifications.filter((n) => n.read).length;
@@ -119,7 +131,7 @@ export function NotificationsView({
     setDeletingId(notif.id);
     try {
       await deleteNotification(notif.id);
-      setFeedback('Notification deleted.');
+      setFeedback('Notification deleted');
     } catch (err) {
       setNoticeError(formatAuthOrFirestoreError(err, 'Could not delete notification.'));
     } finally {
@@ -127,17 +139,46 @@ export function NotificationsView({
     }
   };
 
-  const handleOpenNotifTarget = (notif: AppNotification) => {
+  const handleOpenNotifTarget = async (notif: AppNotification) => {
     setNoticeError(null);
     if (!notif.read) {
       markNotificationRead(notif.id, true).catch(() => undefined);
     }
     if (!notif.issueId) return;
-    const targetIssue = issues.find((i) => i.id === notif.issueId);
-    if (targetIssue) {
-      onOpenIssue(targetIssue);
-    } else {
-      setNoticeError('The referenced community report is no longer publicly available or was deleted.');
+
+    const issueId = notif.issueId;
+    const inMemoryIssue = issues.find((i) => i.id === issueId);
+    if (inMemoryIssue) {
+      onOpenIssue(inMemoryIssue);
+      return;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(fetchedIssuesMap, issueId)) {
+      const cached = fetchedIssuesMap[issueId];
+      if (cached) {
+        onOpenIssue(cached);
+      } else {
+        setNoticeError('The referenced community report is no longer publicly available or was deleted.');
+      }
+      return;
+    }
+
+    if (openingNotifId === notif.id) return;
+    setOpeningNotifId(notif.id);
+    try {
+      const remoteIssue = await fetchIssueById(issueId);
+      setFetchedIssuesMap((prev) => ({...prev, [issueId]: remoteIssue}));
+      if (remoteIssue) {
+        onOpenIssue(remoteIssue);
+      } else {
+        setNoticeError('The referenced community report is no longer publicly available or was deleted.');
+      }
+    } catch (err) {
+      setNoticeError(
+        formatAuthOrFirestoreError(err, 'Could not load the referenced community report. Please try again.'),
+      );
+    } finally {
+      setOpeningNotifId((cur) => (cur === notif.id ? null : cur));
     }
   };
 
@@ -247,16 +288,33 @@ export function NotificationsView({
         </button>
       </div>
 
-      {feedback && (
-        <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-900 dark:text-emerald-200">
-          {feedback}
-        </div>
-      )}
-      {noticeError && (
-        <div className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200">
-          {noticeError}
-        </div>
-      )}
+      <ErrorPopupModal
+        message={noticeError}
+        onClose={() => setNoticeError(null)}
+      />
+
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {feedback && (
+              <div className="fixed bottom-5 inset-x-0 z-[740] flex justify-center px-4 pointer-events-none">
+                <motion.div
+                  role="status"
+                  aria-live="polite"
+                  initial={{opacity: 0, y: 10, scale: 0.96}}
+                  animate={{opacity: 1, y: 0, scale: 1}}
+                  exit={{opacity: 0, y: 8, scale: 0.96}}
+                  transition={{duration: 0.16, ease: 'easeOut'}}
+                  className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/95 dark:bg-[#0f2347] text-white border border-slate-700/70 dark:border-sky-400/30 shadow-lg text-xs font-medium w-fit max-w-full"
+                >
+                  <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>{feedback}</span>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
 
       {/* Pending Country Admin Invitations */}
       {pendingInvites.length > 0 && (
@@ -307,8 +365,15 @@ export function NotificationsView({
         ) : (
           filteredNotifications.map((notif, idx) => {
             const linkedIssue = notif.issueId
-              ? issues.find((i) => i.id === notif.issueId)
+              ? issues.find((i) => i.id === notif.issueId) ?? fetchedIssuesMap[notif.issueId] ?? undefined
               : undefined;
+            const confirmedMissing = Boolean(
+              notif.issueId &&
+                !linkedIssue &&
+                Object.prototype.hasOwnProperty.call(fetchedIssuesMap, notif.issueId) &&
+                fetchedIssuesMap[notif.issueId] === null,
+            );
+            const isOpening = openingNotifId === notif.id;
             const isClickable = Boolean(notif.issueId);
             const canToggleRead = !(notif.type === 'weekly_check' && !notif.actionTaken && !notif.read);
             const isMenuOpen = openMenuId === notif.id;
@@ -406,18 +471,19 @@ export function NotificationsView({
                           </button>
                         )}
 
-                        {linkedIssue && (
+                        {notif.issueId && !confirmedMissing && (
                           <button
                             type="button"
                             role="menuitem"
+                            disabled={isOpening}
                             onClick={() => {
                               setOpenMenuId(null);
-                              handleOpenNotifTarget(notif);
+                              void handleOpenNotifTarget(notif);
                             }}
-                            className="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] flex items-center gap-2.5 transition-colors cursor-pointer"
+                            className="w-full px-3.5 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] flex items-center gap-2.5 transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <ExternalLink className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                            <span>Open report</span>
+                            <span>{isOpening ? 'Loading report...' : 'Open report'}</span>
                           </button>
                         )}
 
@@ -475,14 +541,19 @@ export function NotificationsView({
 
                 {notif.issueId && (
                   <div className="pt-0.5">
-                    {linkedIssue ? (
+                    {!confirmedMissing ? (
                       <button
                         type="button"
-                        onClick={() => handleOpenNotifTarget(notif)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-sky-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 rounded"
+                        disabled={isOpening}
+                        onClick={() => void handleOpenNotifTarget(notif)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 dark:text-sky-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 rounded cursor-pointer disabled:opacity-60"
                       >
                         <span>
-                          {notif.commentId ? 'Open report & discussion' : 'Open report details'}
+                          {isOpening
+                            ? 'Loading report...'
+                            : notif.commentId
+                              ? 'Open report & discussion'
+                              : 'Open report details'}
                         </span>
                         <ExternalLink className="w-3 h-3" />
                       </button>

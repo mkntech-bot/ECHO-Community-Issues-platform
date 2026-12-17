@@ -56,7 +56,7 @@
 }
 
 html.dark .echo-map-container {
-  background-color: #060d1f;
+  background-color: transparent;
 }
 
 .echo-map-container .maplibregl-canvas {

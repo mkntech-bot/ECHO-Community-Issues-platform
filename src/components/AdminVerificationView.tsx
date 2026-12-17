@@ -29,6 +29,7 @@ import {
 } from '../lib/echoService';
 import {formatAuthOrFirestoreError} from '../lib/firebase';
 import {WORLD_COUNTRIES} from '../lib/locations';
+import {ErrorPopupModal} from './ErrorPopupModal';
 
 interface AdminVerificationViewProps {
   currentUser: UserProfile;
@@ -537,11 +538,10 @@ export function AdminVerificationView({
           {statusMessage}
         </div>
       )}
-      {errorMessage && (
-        <div className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200">
-          {errorMessage}
-        </div>
-      )}
+      <ErrorPopupModal
+        message={errorMessage}
+        onClose={() => setErrorMessage(null)}
+      />
 
       {/* Tab 1: Human Leader Verification Queue */}
       {activeTab === 'applications' && (

@@ -41,6 +41,7 @@ import {
   type GeocodeResult,
 } from '../lib/echoLogic';
 import {INTERNATIONAL_LOCATIONS} from '../lib/locations';
+import {NavyGlobeStars} from './NavyGlobeStars';
 
 interface CommunityMapProps {
   issues: CommunityIssue[];
@@ -88,8 +89,8 @@ function computeGlobeMinZoom(width: number, height: number): number {
 function buildSkySpec(isDark: boolean): SkySpecification {
   return isDark
     ? {
-        'sky-color': '#060d1f',
-        'horizon-color': '#1d4ed8',
+        'sky-color': 'rgba(6, 13, 31, 0)',
+        'horizon-color': 'rgba(29, 78, 216, 0.88)',
         'sky-horizon-blend': 0.55,
         'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.92, 5, 0.65, 8, 0],
       }
@@ -1022,6 +1023,7 @@ export function CommunityMap({
         ),
         maxTileCacheSize: lowPower ? 48 : 96,
         canvasContextAttributes: {
+          alpha: true,
           antialias: !lowPower,
           powerPreference: lowPower ? 'default' : 'high-performance',
         },
@@ -1530,7 +1532,8 @@ export function CommunityMap({
   };
 
   return (
-    <div className="relative w-full h-full bg-[#dce7f3] dark:bg-[#060d1f] overflow-hidden">
+    <div className="relative w-full h-full bg-[#dce7f3] dark:bg-[#030712] overflow-hidden">
+      {theme === 'dark' && <NavyGlobeStars mapRef={mapRef} mapReady={mapReady} />}
       <div ref={containerRef} className="echo-map-container" />
 
       {!mapReady && !mapError && (
@@ -1572,6 +1575,7 @@ export function CommunityMap({
       <div className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-[400] flex flex-col gap-2 pointer-events-none max-w-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 pointer-events-auto">
           <form
+            data-tour-id="tour-map-search"
             onSubmit={handlePlaceSearch}
             role="search"
             aria-label="Search locations on map"
@@ -1610,6 +1614,7 @@ export function CommunityMap({
 
           <div className="flex items-center gap-2 shrink-0">
             <button
+              data-tour-id="tour-map-filters"
               type="button"
               onClick={() => setShowFilters((v) => !v)}
               aria-expanded={showFilters}

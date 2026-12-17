@@ -320,6 +320,7 @@ export interface AgentCallerContext {
   suspended: boolean;
   scope: AgentScope;
   scopeLabel: string;
+  isCreator: boolean;
 }
 
 const TIER_HUMAN_LABELS: Record<string, string> = {
@@ -341,6 +342,7 @@ export async function resolveAgentCaller(authHeader: string | undefined): Promis
       suspended: false,
       scope: {type: 'public'},
       scopeLabel: 'Public Platform Assistant',
+      isCreator: false,
     };
   }
 
@@ -366,6 +368,7 @@ export async function resolveAgentCaller(authHeader: string | undefined): Promis
       suspended: false,
       scope: {type: 'public'},
       scopeLabel: 'Public Platform Assistant (Email Verification Pending)',
+      isCreator: false,
     };
   }
 
@@ -411,6 +414,7 @@ export async function resolveAgentCaller(authHeader: string | undefined): Promis
       suspended,
       scope: {type: 'global_admin'},
       scopeLabel: 'Global Administrator · All Countries',
+      isCreator: isGlobalByEmail,
     };
   }
 
@@ -433,6 +437,7 @@ export async function resolveAgentCaller(authHeader: string | undefined): Promis
       suspended: false,
       scope: {type: 'country_admin', country: assignedCountry},
       scopeLabel: `Country Administrator · ${assignedCountry}`,
+      isCreator: false,
     };
   }
 
@@ -460,6 +465,7 @@ export async function resolveAgentCaller(authHeader: string | undefined): Promis
         leadershipTitle: leaderDoc.leadershipTitle || tierText,
       },
       scopeLabel: `Verified Leader · ${tierText} (${leaderDoc.areaOfResponsibility}, ${leaderDoc.country})`,
+      isCreator: false,
     };
   }
 
@@ -473,6 +479,7 @@ export async function resolveAgentCaller(authHeader: string | undefined): Promis
     suspended,
     scope: {type: 'public'},
     scopeLabel: 'Public Platform Assistant',
+    isCreator: false,
   };
 }
 

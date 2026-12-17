@@ -51,8 +51,10 @@ import {
   type GoodbyeUserSnapshot,
 } from './components/SignOutGoodbyeOverlay';
 import {OfflineIndicator, PWAInstallButton} from './components/PWAInstallControls';
+import {GuestWalkthroughTour} from './components/GuestWalkthroughTour';
 
 const WELCOME_SUMMARY_STORAGE_KEY = 'echo_welcome_summary_v1';
+const GUEST_TOUR_STORAGE_KEY = 'echo_guest_tour_v1';
 
 type ActiveTab = EchoTab;
 
@@ -144,6 +146,7 @@ function EchoWorkspace() {
   const [pickedCoords, setPickedCoords] = useState<{lat: number; lng: number} | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [guestTourOpen, setGuestTourOpen] = useState(false);
   const [goodbyeInfo, setGoodbyeInfo] = useState<GoodbyeUserSnapshot | null>(null);
 
   const [refreshTick, setRefreshTick] = useState(0);
@@ -347,11 +350,23 @@ function EchoWorkspace() {
           const visibleMatch = rows.find((r) => r.id === prev.id);
           if (visibleMatch) return visibleMatch;
           const hiddenMatch = hiddenIssuesRef.current.find((r) => r.id === prev.id);
-          return hiddenMatch || null;
+          if (hiddenMatch) return hiddenMatch;
+          if (rows.length >= 150 || (prev.hiddenByModeration && prev.reporterUid === auth.currentUser?.uid)) {
+            return prev;
+          }
+          return null;
         });
       },
       (error) => {
         setIssuesLoaded(true);
+        const code =
+          typeof error === 'object' && error !== null && 'code' in error
+            ? String((error as {code?: unknown}).code)
+            : '';
+        if (code === 'unavailable' || code === 'aborted') {
+          console.warn('Firestore issues listener temporarily unavailable; waiting to reconnect.');
+          return;
+        }
         handleFirestoreError(error, OperationType.LIST, 'issues');
       },
     );
@@ -378,6 +393,14 @@ function EchoWorkspace() {
         setNotifications(rows);
       },
       (error) => {
+        const code =
+          typeof error === 'object' && error !== null && 'code' in error
+            ? String((error as {code?: unknown}).code)
+            : '';
+        if (code === 'unavailable' || code === 'aborted') {
+          console.warn('Firestore notifications listener temporarily unavailable; waiting to reconnect.');
+          return;
+        }
         handleFirestoreError(error, OperationType.LIST, 'notifications');
       },
     );
@@ -493,6 +516,64 @@ function EchoWorkspace() {
       // Ignore storage failures
     }
   }, [welcomeStorageKey]);
+
+  const handleCompleteGuestTour = useCallback(() => {
+    setGuestTourOpen(false);
+    try {
+      localStorage.setItem(GUEST_TOUR_STORAGE_KEY, '1');
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
+
+  useEffect(() => {
+    const canShowGuestTour =
+      authReady &&
+      !firebaseUser &&
+      !userProfile &&
+      !showSplash &&
+      !welcomeOpen &&
+      !authModalOpen &&
+      !reportModalOpen &&
+      !assistantOpen &&
+      !selectedIssue &&
+      !mobileNavOpen &&
+      !goodbyeInfo &&
+      !pickLocationMode &&
+      activeTab === 'map';
+
+    if (!canShowGuestTour) {
+      setGuestTourOpen(false);
+      return;
+    }
+
+    try {
+      if (localStorage.getItem(GUEST_TOUR_STORAGE_KEY) === '1') {
+        return;
+      }
+    } catch {
+      // Proceed if localStorage is restricted
+    }
+
+    const timer = window.setTimeout(() => {
+      setGuestTourOpen(true);
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [
+    authReady,
+    firebaseUser,
+    userProfile,
+    showSplash,
+    welcomeOpen,
+    authModalOpen,
+    reportModalOpen,
+    assistantOpen,
+    selectedIssue,
+    mobileNavOpen,
+    goodbyeInfo,
+    pickLocationMode,
+    activeTab,
+  ]);
 
   const handleSignOut = useCallback(async () => {
     const firstName =
@@ -814,6 +895,7 @@ function EchoWorkspace() {
             </div>
           ) : authReady && !firebaseUser ? (
             <button
+              data-tour-id="tour-sign-in"
               type="button"
               onClick={() => {
                 setAuthPromptReason(null);
@@ -826,6 +908,7 @@ function EchoWorkspace() {
           ) : null}
 
           <button
+            data-tour-id="tour-report-issue"
             type="button"
             onClick={handleReportButtonClick}
             className="h-9 sm:h-10 px-2 sm:px-4 text-[11px] sm:text-sm font-semibold text-white dark:text-slate-950 bg-[#0f295c] dark:bg-sky-400 rounded-lg hover:bg-[#173b82] dark:hover:bg-sky-300 shadow-sm inline-flex items-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0b162c]"
@@ -1004,6 +1087,7 @@ function EchoWorkspace() {
         !welcomeOpen &&
         !goodbyeInfo && (
         <button
+          data-tour-id="tour-echo-ai"
           type="button"
           onClick={() => setAssistantOpen(true)}
           aria-label="Open ECHO AI Community Intelligence Assistant"
@@ -1023,6 +1107,8 @@ function EchoWorkspace() {
       />
 
       <WelcomeSummaryModal open={welcomeOpen} onConfirm={handleConfirmWelcome} />
+
+      <GuestWalkthroughTour open={guestTourOpen} onComplete={handleCompleteGuestTour} />
 
       <SignOutGoodbyeOverlay
         open={goodbyeInfo !== null}

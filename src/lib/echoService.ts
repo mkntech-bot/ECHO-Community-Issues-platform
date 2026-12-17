@@ -314,6 +314,27 @@ export async function createCommunityIssue(params: {
   return issueId;
 }
 
+export async function fetchIssueById(issueId: string): Promise<CommunityIssue | null> {
+  const cleanId = issueId.trim();
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(cleanId)) {
+    return null;
+  }
+  const path = `issues/${cleanId}`;
+  try {
+    const snap = await getDoc(doc(db, 'issues', cleanId));
+    return snap.exists() ? (snap.data() as CommunityIssue) : null;
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as {code?: unknown}).code)
+        : '';
+    if (code === 'permission-denied') {
+      return null;
+    }
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
 export async function fetchIssueConfirmations(issueId: string): Promise<IssueConfirmation[]> {
   try {
     const snap = await getDocs(

@@ -17,6 +17,7 @@ import {
 } from '../lib/echoLogic';
 import {deleteCommunityIssue} from '../lib/echoService';
 import {formatAuthOrFirestoreError} from '../lib/firebase';
+import {ErrorPopupModal} from './ErrorPopupModal';
 
 const HIDDEN_HISTORY_STORAGE_PREFIX = 'echo_hidden_history_v1:';
 
@@ -405,19 +406,10 @@ export function IssueHistoryView({
           </button>
         </div>
       )}
-      {actionError && (
-        <div className="p-3.5 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200 flex items-center justify-between gap-2">
-          <span>{actionError}</span>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            aria-label="Dismiss error"
-            className="text-red-700 dark:text-red-300 hover:opacity-75 shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      <ErrorPopupModal
+        message={actionError}
+        onClose={() => setActionError(null)}
+      />
 
       {/* Results List */}
       <div className="bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] rounded-xl divide-y divide-slate-200 dark:divide-[#1e3358]">

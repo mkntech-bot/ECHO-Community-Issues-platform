@@ -10,12 +10,24 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth';
-import {doc, getDocFromServer, getFirestore} from 'firebase/firestore';
+import {doc, getDocFromServer, getFirestore, initializeFirestore} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 const dbId = firebaseConfig.firestoreDatabaseId;
-export const db = dbId && dbId !== '(default)' ? getFirestore(app, dbId) : getFirestore(app);
+
+function createFirestoreClient() {
+  const settings = {experimentalAutoDetectLongPolling: true};
+  try {
+    return dbId && dbId !== '(default)'
+      ? initializeFirestore(app, settings, dbId)
+      : initializeFirestore(app, settings);
+  } catch {
+    return dbId && dbId !== '(default)' ? getFirestore(app, dbId) : getFirestore(app);
+  }
+}
+
+export const db = createFirestoreClient();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
@@ -152,14 +164,26 @@ export function formatAuthOrFirestoreError(
   if (combined.includes('auth/user-disabled')) {
     return 'This account has been disabled. Please contact support for assistance.';
   }
-  if (combined.includes('auth/network-request-failed') || combined.includes('unavailable')) {
+  if (combined.includes('auth/network-request-failed') || combined.includes('client is offline') || combined.includes('unavailable')) {
     return 'Network error while connecting. Please check your internet connection and try again.';
+  }
+  if (combined.includes('deadline-exceeded') || combined.includes('timed out') || combined.includes('timeout')) {
+    return 'The request took too long to finish. Please check your connection and try again.';
+  }
+  if (combined.includes('quota') || combined.includes('resource-exhausted')) {
+    return 'The service is temporarily busy. Please try again in a few moments.';
   }
   if (combined.includes('auth/requires-recent-login')) {
     return 'For your security, please sign out and sign back in to continue.';
   }
 
-  return extractedMessage || fallback;
+  const looksLikeBackendError =
+    !extractedMessage ||
+    /firebase|firestore|requires an index|failed-precondition|invalid-argument|unimplemented|internal|https?:\/\/|err_|code:|stack|\bat\s+\w+\s*\(/i.test(
+      extractedMessage,
+    );
+
+  return looksLikeBackendError ? fallback : extractedMessage;
 }
 
 let connectionTested = false;
