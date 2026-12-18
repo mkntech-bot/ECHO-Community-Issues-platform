@@ -39,6 +39,7 @@ import {
   type VerifiedLeaderDirectory,
 } from './echoTypes';
 import {doesLeaderCoverIssue, getNextEscalationTier, timestampToMs} from './echoLogic';
+import {dispatchPushEvent} from './pushClient';
 
 function makeId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -306,6 +307,7 @@ export async function createCommunityIssue(params: {
         });
       }
       await notifBatch.commit();
+      void dispatchPushEvent({event: 'issue_local', issueId});
     }
   } catch {
     // Notification fanout failure should not block successful issue submission
@@ -398,6 +400,7 @@ export async function confirmCommunityIssue(params: {
 
   try {
     await batch.commit();
+    void dispatchPushEvent({event: 'issue_confirmed', issueId: params.issue.id});
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `issues/${params.issue.id}/confirmations`);
   }
@@ -450,6 +453,9 @@ export async function resolveCommunityIssue(
 
   if (typeof issueOrId !== 'string') {
     await notifyConfirmersIssueResolved(issueOrId.id, issueOrId.title, issueOrId.community, resolverUid);
+    void dispatchPushEvent({event: 'issue_resolved', issueId: issueOrId.id});
+  } else {
+    void dispatchPushEvent({event: 'issue_resolved', issueId});
   }
 }
 
@@ -540,9 +546,12 @@ export async function respondWeeklyCheckIn(params: {
         const issueData = issueSnap.data() as CommunityIssue;
         await notifyConfirmersIssueResolved(issueData.id, issueData.title, issueData.community, issueData.reporterUid);
       }
+      void dispatchPushEvent({event: 'issue_resolved', issueId: params.issueId});
     } catch {
       // Non-blocking
     }
+  } else {
+    void dispatchPushEvent({event: 'weekly_response', issueId: params.issueId});
   }
 }
 
@@ -600,6 +609,7 @@ export async function escalateCommunityIssue(params: {
     // Non-blocking notification fanout
   }
 
+  void dispatchPushEvent({event: 'issue_escalated', issueId: params.issue.id});
   return nextTier;
 }
 
@@ -868,6 +878,11 @@ export async function createIssueComment(params: {
 
   try {
     await batch.commit();
+    void dispatchPushEvent({
+      event: 'comment_created',
+      issueId: params.issue.id,
+      commentId,
+    });
     return commentId;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `issues/${params.issue.id}/comments/${commentId}`);
@@ -1050,6 +1065,12 @@ export async function moderateRemoveComment(params: {
 
   try {
     await batch.commit();
+    void dispatchPushEvent({
+      event: 'moderation_action',
+      issueId: params.issueId,
+      commentId: params.commentId,
+      moderationAction: 'remove_comment',
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `issues/${params.issueId}/comments/${params.commentId}`);
   }
@@ -1159,6 +1180,13 @@ export async function moderateIssueReport(params: {
 
   try {
     await batch.commit();
+    if (params.action === 'hide' || params.action === 'restore') {
+      void dispatchPushEvent({
+        event: 'moderation_action',
+        issueId: params.issue.id,
+        moderationAction: params.action,
+      });
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `issues/${params.issue.id}`);
   }
@@ -1271,6 +1299,7 @@ export async function flagReporterPhoneUnreachable(issue: CommunityIssue): Promi
 
   try {
     await batch.commit();
+    void dispatchPushEvent({event: 'phone_flagged', issueId: issue.id});
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `issues/${issue.id}/privateContact/reporter`);
   }
@@ -1422,6 +1451,7 @@ export async function reviewLeaderApplication(params: {
 
   try {
     await batch.commit();
+    void dispatchPushEvent({event: 'leader_verification', applicationId: application.id});
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `leaderApplications/${application.id}`);
   }
@@ -1629,6 +1659,7 @@ export async function ensureOverdueWeeklyCheckNotifications(
 
   try {
     await batch.commit();
+    void dispatchPushEvent({event: 'weekly_check', issueId: target.id});
   } catch {
     // Silent background check-in guard
   }

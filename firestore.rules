@@ -376,6 +376,36 @@ service cloud.firestore {
           request.resource.data.updatedAt == request.time;
         allow delete: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
       }
+
+      match /pushSubscriptions/{subId} {
+        allow get: if isValidId(uid) && isValidId(subId) && isSignedIn() && request.auth.uid == uid;
+        allow list: if isValidId(uid) && isSignedIn() && request.auth.uid == uid &&
+          resource.data.uid == request.auth.uid;
+        allow create: if isValidId(uid) && isValidId(subId) && isSignedIn() && isNotSuspended() &&
+          request.auth.uid == uid &&
+          request.resource.data.keys().hasAll(['id', 'uid', 'deviceLabel', 'endpointOrigin', 'enabled', 'createdAt', 'updatedAt']) &&
+          request.resource.data.keys().hasOnly(['id', 'uid', 'deviceLabel', 'endpointOrigin', 'enabled', 'createdAt', 'updatedAt']) &&
+          request.resource.data.id == subId &&
+          request.resource.data.uid == uid &&
+          request.resource.data.deviceLabel is string && request.resource.data.deviceLabel.size() >= 1 && request.resource.data.deviceLabel.size() <= 100 &&
+          request.resource.data.endpointOrigin is string && request.resource.data.endpointOrigin.size() >= 8 && request.resource.data.endpointOrigin.size() <= 180 &&
+          request.resource.data.endpointOrigin.matches('^https://[a-zA-Z0-9.\\-]+(:[0-9]{1,5})?$') &&
+          request.resource.data.enabled is bool &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time;
+        allow update: if isValidId(uid) && isValidId(subId) && isSignedIn() && isNotSuspended() &&
+          request.auth.uid == uid &&
+          request.resource.data.id == resource.data.id &&
+          request.resource.data.uid == resource.data.uid &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.updatedAt == request.time &&
+          request.resource.data.deviceLabel is string && request.resource.data.deviceLabel.size() >= 1 && request.resource.data.deviceLabel.size() <= 100 &&
+          request.resource.data.endpointOrigin is string && request.resource.data.endpointOrigin.size() >= 8 && request.resource.data.endpointOrigin.size() <= 180 &&
+          request.resource.data.endpointOrigin.matches('^https://[a-zA-Z0-9.\\-]+(:[0-9]{1,5})?$') &&
+          request.resource.data.enabled is bool &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deviceLabel', 'endpointOrigin', 'enabled', 'updatedAt']);
+        allow delete: if isValidId(uid) && isValidId(subId) && isSignedIn() && request.auth.uid == uid;
+      }
     }
 
     // ---------- Community Issues ----------
@@ -1339,6 +1369,34 @@ service cloud.firestore {
         request.resource.data.uploaderUid == request.auth.uid &&
         request.resource.data.createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    // ---------- Server-Sealed Push Delivery Envelopes (AES-256-GCM, Keyed by Unguessable HMAC) ----------
+    function isValidPushEnvelope(d) {
+      return d.id is string && isValidId(d.id) && d.id.size() >= 32 && d.id.size() <= 64 &&
+        d.ciphertext is string && d.ciphertext.size() >= 1 && d.ciphertext.size() <= 45000 &&
+        d.iv is string && d.iv.size() >= 8 && d.iv.size() <= 40 &&
+        d.authTag is string && d.authTag.size() >= 8 && d.authTag.size() <= 40 &&
+        d.keyVersion is int && d.keyVersion >= 1 && d.keyVersion <= 10;
+    }
+
+    match /pushEnvelopes/{envelopeId} {
+      allow get: if isValidId(envelopeId) && isSignedIn();
+      allow list: if false;
+      allow create: if isValidId(envelopeId) && isSignedIn() && isNotSuspended() &&
+        request.resource.data.keys().hasAll(['id', 'ciphertext', 'iv', 'authTag', 'keyVersion', 'updatedAt']) &&
+        request.resource.data.keys().hasOnly(['id', 'ciphertext', 'iv', 'authTag', 'keyVersion', 'updatedAt']) &&
+        isValidPushEnvelope(request.resource.data) &&
+        request.resource.data.id == envelopeId &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isValidId(envelopeId) && isSignedIn() &&
+        isValidPushEnvelope(request.resource.data) &&
+        request.resource.data.id == resource.data.id &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'ciphertext', 'iv', 'authTag', 'keyVersion', 'updatedAt'
+        ]);
+      allow delete: if isValidId(envelopeId) && isSignedIn();
     }
   }
 }

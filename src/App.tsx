@@ -25,11 +25,13 @@ import {
 import {isIssueVisibleOnActiveMap, timestampToMs} from './lib/echoLogic';
 import {
   ensureOverdueWeeklyCheckNotifications,
+  fetchIssueById,
   fetchModerationReports,
   fetchMyAdminRecord,
   fetchUserPrivateContact,
   fetchUserProfile,
 } from './lib/echoService';
+import {cleanupLocalPushOnSignOut} from './lib/pushClient';
 import {ErrorBoundary} from './components/ErrorBoundary';
 import {CommunityMap} from './components/CommunityMap';
 import {IssueDetailsDrawer} from './components/IssueDetailsDrawer';
@@ -173,6 +175,128 @@ function EchoWorkspace() {
     const hideTimer = window.setTimeout(() => setShowSplash(false), 500);
     return () => window.clearTimeout(hideTimer);
   }, [splashExiting]);
+
+  // Notification deep-link handler (both URL params on cold start and SW postMessage when open)
+  const [pendingDeepLink, setPendingDeepLink] = useState<{
+    issueId: string | null;
+    tab: ActiveTab | null;
+  } | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const issueId = params.get('issueId');
+      const tab = params.get('tab');
+      if (issueId || tab) {
+        return {
+          issueId: issueId ? issueId.trim() : null,
+          tab:
+            tab === 'notifications' || tab === 'history' || tab === 'account' || tab === 'map'
+              ? tab
+              : null,
+        };
+      }
+    } catch {
+      // Ignore malformed URL
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const handleSwMessage = (event: MessageEvent) => {
+      const payload = event.data as {type?: unknown; url?: unknown; issueId?: unknown} | null;
+      if (!payload || payload.type !== 'ECHO_PUSH_NAVIGATE') return;
+      let nextIssueId = typeof payload.issueId === 'string' ? payload.issueId.trim() : null;
+      let nextTab: ActiveTab | null = null;
+      if (typeof payload.url === 'string' && payload.url.startsWith('/')) {
+        try {
+          const parsed = new URL(payload.url, window.location.origin);
+          if (!nextIssueId && parsed.searchParams.get('issueId')) {
+            nextIssueId = parsed.searchParams.get('issueId')!.trim();
+          }
+          const t = parsed.searchParams.get('tab');
+          if (t === 'notifications' || t === 'history' || t === 'account' || t === 'map') {
+            nextTab = t;
+          }
+        } catch {
+          // Ignore parse errors
+        }
+      }
+      setPendingDeepLink({
+        issueId: nextIssueId || null,
+        tab: nextTab || (nextIssueId ? null : 'notifications'),
+      });
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+  }, []);
+
+  useEffect(() => {
+    if (!pendingDeepLink || !authReady) return;
+    let cancelled = false;
+
+    const resolveLink = async () => {
+      const {issueId, tab} = pendingDeepLink;
+      if (tab === 'notifications') {
+        if (userProfile) {
+          setActiveTab('notifications');
+          setPendingDeepLink(null);
+        } else if (!firebaseUser) {
+          setActiveTab('map');
+          setAuthPromptReason('Sign in to view your notifications.');
+          setAuthModalOpen(true);
+          setPendingDeepLink(null);
+        } else {
+          return;
+        }
+      } else if (tab) {
+        if (tab === 'account' && !userProfile && !firebaseUser) {
+          setAuthPromptReason('Sign in to manage your account and notification settings.');
+          setAuthModalOpen(true);
+        } else if (tab !== 'account' || userProfile) {
+          setActiveTab(tab);
+        }
+      }
+
+      if (issueId) {
+        const localMatch =
+          issues.find((i) => i.id === issueId) ||
+          hiddenIssuesRef.current.find((i) => i.id === issueId);
+        if (localMatch) {
+          setSelectedIssue(localMatch);
+          setWelcomeOpen(false);
+          setPendingDeepLink(null);
+        } else if (issuesLoaded) {
+          const remote = await fetchIssueById(issueId).catch(() => null);
+          if (cancelled) return;
+          if (remote) {
+            setSelectedIssue(remote);
+            setWelcomeOpen(false);
+          }
+          setPendingDeepLink(null);
+        } else {
+          return;
+        }
+      } else if (tab !== 'notifications') {
+        setPendingDeepLink(null);
+      }
+
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('issueId') || url.searchParams.has('tab')) {
+          url.searchParams.delete('issueId');
+          url.searchParams.delete('tab');
+          window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+        }
+      } catch {
+        // Ignore history errors
+      }
+    };
+
+    void resolveLink();
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingDeepLink, authReady, firebaseUser, userProfile, issues, issuesLoaded]);
 
   // Firebase Auth & ID token listener
   useEffect(() => {
@@ -595,6 +719,8 @@ function EchoWorkspace() {
       community,
       country,
     });
+
+    await cleanupLocalPushOnSignOut();
 
     try {
       await signOut(auth);

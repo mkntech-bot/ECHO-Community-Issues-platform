@@ -507,6 +507,35 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "uploaderUid", "mimeType", "sizeBytes", "dataBase64", "createdAt"]
+    },
+    "UserPushSubscription": {
+      "title": "UserPushSubscription",
+      "description": "Owner-only Web Push device registration metadata without raw push encryption secrets.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deviceLabel": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "endpointOrigin": { "type": "string", "minLength": 8, "maxLength": 180 },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "deviceLabel", "endpointOrigin", "enabled", "createdAt", "updatedAt"]
+    },
+    "PushEnvelope": {
+      "title": "PushEnvelope",
+      "description": "Server-sealed AES-256-GCM Web Push delivery bundle keyed by HMAC-SHA256 of server secret and recipient UID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 32, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ciphertext": { "type": "string", "minLength": 1, "maxLength": 45000 },
+        "iv": { "type": "string", "minLength": 8, "maxLength": 40 },
+        "authTag": { "type": "string", "minLength": 8, "maxLength": 40 },
+        "keyVersion": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ciphertext", "iv", "authTag", "keyVersion", "updatedAt"]
     }
   },
   "firestore": {
@@ -581,6 +610,14 @@
     "/aiAuditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AiAuditLog" },
       "description": "Immutable non-PII audit logs for ECHO AI agent queries, tool executions, and denied access attempts."
+    },
+    "/users/{uid}/pushSubscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/UserPushSubscription" },
+      "description": "Owner-only Web Push device registration metadata for multi-device management."
+    },
+    "/pushEnvelopes/{envelopeId}": {
+      "schema": { "$ref": "#/entities/PushEnvelope" },
+      "description": "Server-sealed AES-256-GCM encrypted Web Push subscriptions keyed by unguessable HMAC ID."
     },
     "/mediaUploads/{mediaId}": {
       "schema": { "$ref": "#/entities/MediaUpload" },

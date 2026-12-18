@@ -29,6 +29,8 @@ import {UserAvatar} from './UserAvatar';
 import {SearchableCommunitySelect} from './SearchableCommunitySelect';
 import {SearchableCountrySelect} from './SearchableCountrySelect';
 import {PWAInstallButton} from './PWAInstallControls';
+import {PushNotificationSettings} from './PushNotificationSettings';
+import {cleanupLocalPushOnSignOut} from '../lib/pushClient';
 
 interface AccountLeaderViewProps {
   user: UserProfile;
@@ -288,6 +290,7 @@ export function AccountLeaderView({
           updatedAt: serverTimestamp(),
         }).catch(() => undefined);
       }
+      await cleanupLocalPushOnSignOut();
       await deleteDoc(doc(db, 'users', user.uid, 'private', 'contact')).catch(() => undefined);
       await deleteDoc(doc(db, 'users', user.uid)).catch(() => undefined);
       await signOut(auth);
@@ -403,6 +406,9 @@ export function AccountLeaderView({
           </button>
         </div>
       </div>
+
+      {/* Push Notifications Settings */}
+      <PushNotificationSettings userUid={user.uid} />
 
       {/* Account Settings Form */}
       <form onSubmit={handleSaveAccount} className="bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] rounded-xl p-6 space-y-4">

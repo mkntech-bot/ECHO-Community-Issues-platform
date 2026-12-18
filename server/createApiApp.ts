@@ -21,6 +21,16 @@ import {
   type AgentChatMessageInput,
 } from './agentRunner.ts';
 import {sanitizeInternalErrorMessage} from './responseSanitizer.ts';
+import {
+  dispatchVerifiedPushEvent,
+  getVapidPublicKey,
+  isWebPushConfigured,
+  listUserPushDevices,
+  registerUserPushSubscription,
+  sendTestPushToCaller,
+  unregisterUserPushSubscription,
+  type PushDispatchEventInput,
+} from './pushService.ts';
 
 dotenv.config();
 
@@ -663,6 +673,196 @@ export function createEchoApiApp(): express.Express {
     } catch (err) {
       console.error('ECHO AI audit log error:', err);
       res.status(500).json({error: sanitizeInternalErrorMessage(err, 'audit')});
+    }
+  });
+
+  // ---------- Web Push Notification Endpoints ----------
+
+  const PUSH_WINDOW_MS = 60 * 1000;
+  const PUSH_MAX_PER_WINDOW = 30;
+  const pushRateMap = new Map<string, number[]>();
+
+  function isPushRateLimited(key: string): boolean {
+    const now = Date.now();
+    const recent = (pushRateMap.get(key) || []).filter((ts) => now - ts < PUSH_WINDOW_MS);
+    if (recent.length >= PUSH_MAX_PER_WINDOW) {
+      pushRateMap.set(key, recent);
+      return true;
+    }
+    recent.push(now);
+    pushRateMap.set(key, recent);
+    if (pushRateMap.size > 1500) {
+      const oldest = pushRateMap.keys().next().value;
+      if (oldest) pushRateMap.delete(oldest);
+    }
+    return false;
+  }
+
+  app.get('/api/push/vapid-public-key', (_req, res) => {
+    const publicKey = getVapidPublicKey();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      configured: Boolean(publicKey),
+      publicKey,
+    });
+  });
+
+  app.get('/api/push/status', async (req, res) => {
+    try {
+      const caller = await resolveAgentCaller(req.headers.authorization);
+      if (!caller.uid) {
+        res.status(401).json({error: 'Please sign in to view notification device status.'});
+        return;
+      }
+      const status = await listUserPushDevices(caller);
+      res.json(status);
+    } catch (err) {
+      if (err instanceof AgentAuthError) {
+        res.status(err.status).json({error: err.message});
+        return;
+      }
+      res.status(500).json({error: 'Failed to load push notification status.'});
+    }
+  });
+
+  app.post('/api/push/subscribe', async (req, res) => {
+    try {
+      const caller = await resolveAgentCaller(req.headers.authorization);
+      if (!caller.uid) {
+        res.status(401).json({error: 'Please sign in before enabling push notifications.'});
+        return;
+      }
+      if (isPushRateLimited(`sub:${caller.uid}`)) {
+        res.status(429).json({error: 'Too many subscription requests. Please wait a minute.'});
+        return;
+      }
+      const body = (req.body || {}) as {subscription?: unknown; deviceLabel?: unknown};
+      const device = await registerUserPushSubscription({
+        caller,
+        subscription: body.subscription,
+        deviceLabel: body.deviceLabel,
+        userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '',
+      });
+      res.status(201).json({ok: true, device});
+    } catch (err) {
+      if (err instanceof AgentAuthError) {
+        res.status(err.status).json({error: err.message});
+        return;
+      }
+      console.error('Push subscribe error:', err);
+      res.status(500).json({error: 'Could not enable push notifications right now.'});
+    }
+  });
+
+  app.post('/api/push/unsubscribe', async (req, res) => {
+    try {
+      const caller = await resolveAgentCaller(req.headers.authorization);
+      if (!caller.uid) {
+        res.status(401).json({error: 'Please sign in to disable push notifications.'});
+        return;
+      }
+      const body = (req.body || {}) as {endpoint?: unknown; subId?: unknown; removeAll?: unknown};
+      const result = await unregisterUserPushSubscription({
+        caller,
+        endpoint: body.endpoint,
+        subId: body.subId,
+        removeAll: body.removeAll === true,
+      });
+      res.json({ok: true, removedCount: result.removedCount});
+    } catch (err) {
+      if (err instanceof AgentAuthError) {
+        res.status(err.status).json({error: err.message});
+        return;
+      }
+      console.error('Push unsubscribe error:', err);
+      res.status(500).json({error: 'Could not disable push notifications right now.'});
+    }
+  });
+
+  app.post('/api/push/test', async (req, res) => {
+    try {
+      const caller = await resolveAgentCaller(req.headers.authorization);
+      if (!caller.uid) {
+        res.status(401).json({error: 'Please sign in to send a test notification.'});
+        return;
+      }
+      if (isPushRateLimited(`test:${caller.uid}`)) {
+        res.status(429).json({error: 'Too many test notifications in a short time. Please wait a minute.'});
+        return;
+      }
+      const result = await sendTestPushToCaller(caller);
+      res.json({ok: true, ...result});
+    } catch (err) {
+      if (err instanceof AgentAuthError) {
+        res.status(err.status).json({error: err.message});
+        return;
+      }
+      console.error('Push test error:', err);
+      res.status(500).json({error: 'Could not deliver the test push notification.'});
+    }
+  });
+
+  const ALLOWED_PUSH_EVENTS = new Set<PushDispatchEventInput['event']>([
+    'issue_confirmed',
+    'comment_created',
+    'issue_resolved',
+    'issue_escalated',
+    'issue_local',
+    'weekly_check',
+    'weekly_response',
+    'leader_verification',
+    'moderation_action',
+    'phone_flagged',
+  ]);
+
+  app.post('/api/push/dispatch', async (req, res) => {
+    try {
+      if (!isWebPushConfigured()) {
+        res.json({ok: true});
+        return;
+      }
+      const caller = await resolveAgentCaller(req.headers.authorization);
+      if (!caller.uid) {
+        res.status(401).json({error: 'Authentication required.'});
+        return;
+      }
+      if (isPushRateLimited(`dispatch:${caller.uid}`)) {
+        res.status(429).json({error: 'Too many notification dispatch requests.'});
+        return;
+      }
+
+      const raw = (req.body || {}) as Record<string, unknown>;
+      const event = typeof raw.event === 'string' ? raw.event : '';
+      if (!ALLOWED_PUSH_EVENTS.has(event as PushDispatchEventInput['event'])) {
+        res.status(400).json({error: 'Unsupported notification event.'});
+        return;
+      }
+
+      await dispatchVerifiedPushEvent({
+        caller,
+        input: {
+          event: event as PushDispatchEventInput['event'],
+          issueId: typeof raw.issueId === 'string' ? raw.issueId : undefined,
+          commentId: typeof raw.commentId === 'string' ? raw.commentId : undefined,
+          applicationId: typeof raw.applicationId === 'string' ? raw.applicationId : undefined,
+          moderationAction:
+            raw.moderationAction === 'hide' ||
+            raw.moderationAction === 'restore' ||
+            raw.moderationAction === 'remove_comment'
+              ? raw.moderationAction
+              : undefined,
+        },
+      });
+
+      // Return opaque acknowledgement so callers never learn recipient device details
+      res.json({ok: true});
+    } catch (err) {
+      if (err instanceof AgentAuthError) {
+        res.status(err.status).json({error: err.message});
+        return;
+      }
+      console.error('Push dispatch error:', err);
+      res.status(200).json({ok: true});
     }
   });
 

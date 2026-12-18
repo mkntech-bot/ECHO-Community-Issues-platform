@@ -333,3 +333,14 @@ export interface ContactAccessLog {
   country: string;
   accessedAt: Timestamp;
 }
+
+export interface UserPushSubscription {
+  id: string;
+  uid: string;
+  deviceLabel: string;
+  endpointOrigin: string;
+  enabled: boolean;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
