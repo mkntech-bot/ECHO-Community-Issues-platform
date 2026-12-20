@@ -43,6 +43,7 @@ import {AccountLeaderView} from './components/AccountLeaderView';
 import {AdminVerificationView} from './components/AdminVerificationView';
 import {MobileNavDrawer, type EchoTab} from './components/MobileNavDrawer';
 import {LiquidNavTabs} from './components/LiquidNavTabs';
+import {LiquidWaterButton} from './components/LiquidWaterButton';
 import {EchoSplashScreen} from './components/EchoSplashScreen';
 import {EchoWordmark} from './components/EchoWordmark';
 import {UserAvatar} from './components/UserAvatar';
@@ -969,15 +970,14 @@ function EchoWorkspace() {
             </button>
           ) : null}
 
-          <button
+          <LiquidWaterButton
             data-tour-id="tour-report-issue"
-            type="button"
             onClick={handleReportButtonClick}
-            className="h-9 sm:h-10 px-2 sm:px-4 text-[11px] sm:text-sm font-semibold text-white dark:text-slate-950 bg-[#0f295c] dark:bg-sky-400 rounded-lg hover:bg-[#173b82] dark:hover:bg-sky-300 shadow-sm inline-flex items-center gap-1 sm:gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0b162c]"
+            className="h-9 sm:h-10 px-2.5 sm:px-4 text-[11px] sm:text-sm font-semibold text-white dark:text-slate-950 rounded-full inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0b162c]"
           >
             <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             <span>Report Issue</span>
-          </button>
+          </LiquidWaterButton>
         </div>
       </header>
 
@@ -1148,16 +1148,15 @@ function EchoWorkspace() {
         !selectedIssue &&
         !welcomeOpen &&
         !goodbyeInfo && (
-        <button
+        <LiquidWaterButton
           data-tour-id="tour-echo-ai"
-          type="button"
           onClick={() => setAssistantOpen(true)}
           aria-label="Open ECHO AI Community Intelligence Assistant"
-          className="fixed bottom-28 right-3 sm:top-[5.25rem] sm:right-4 sm:bottom-auto z-[430] h-10 px-3.5 rounded-xl bg-[#0f295c] dark:bg-sky-400 text-white dark:text-slate-950 border border-white/15 dark:border-sky-300 shadow-lg hover:bg-[#173b82] dark:hover:bg-sky-300 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+          className="fixed bottom-28 right-3 sm:top-[5.25rem] sm:right-4 sm:bottom-auto z-[430] h-10 px-4 rounded-full text-white dark:text-slate-950 inline-flex items-center gap-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0b162c]"
         >
           <Sparkles className="w-4 h-4 shrink-0" />
           <span>ECHO AI</span>
-        </button>
+        </LiquidWaterButton>
       )}
 
       <EchoAssistantDrawer
