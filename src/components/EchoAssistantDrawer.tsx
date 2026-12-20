@@ -1,18 +1,24 @@
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
+import {motion, useReducedMotion} from 'motion/react';
 import {
   AlertTriangle,
-  Bot,
+  ArrowUpRight,
+  BarChart3,
   Check,
   ChevronDown,
   ChevronRight,
   ClipboardList,
+  Compass,
   Copy,
   FileText,
   Loader2,
+  MapPin,
+  MessageSquare,
   RotateCcw,
+  Search,
   Send,
   ShieldCheck,
-  Sparkles,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import {
@@ -25,6 +31,7 @@ import {
   type AgentPreparedDraft,
 } from '../lib/echoAgentClient';
 import type {CommunityIssue} from '../lib/echoTypes';
+import {EchoRobotAvatar} from './EchoRobotAvatar';
 
 interface EchoAssistantDrawerProps {
   open: boolean;
@@ -58,6 +65,32 @@ const ACTION_LABELS: Record<string, string> = {
   analyze_report_draft: 'Draft Check',
 };
 
+function getPromptIcon(text: string): ReactNode {
+  const lower = text.toLowerCase();
+  if (/pattern|trend|repeat|recurring|cluster|spike/.test(lower)) {
+    return <TrendingUp className="w-4 h-4 shrink-0" />;
+  }
+  if (/map|location|area|region|district|community|where|near/.test(lower)) {
+    return <MapPin className="w-4 h-4 shrink-0" />;
+  }
+  if (/summary|summarize|overview|count|how many|stats|breakdown|unresolved/.test(lower)) {
+    return <BarChart3 className="w-4 h-4 shrink-0" />;
+  }
+  if (/draft|announce|reminder|write|message|update|report/.test(lower)) {
+    return <FileText className="w-4 h-4 shrink-0" />;
+  }
+  if (/search|find|check|duplicate|similar|look/.test(lower)) {
+    return <Search className="w-4 h-4 shrink-0" />;
+  }
+  if (/verif|leader|moderat|admin|scope|access|permission|queue/.test(lower)) {
+    return <ShieldCheck className="w-4 h-4 shrink-0" />;
+  }
+  if (/how|guide|work|escalat|help/.test(lower)) {
+    return <Compass className="w-4 h-4 shrink-0" />;
+  }
+  return <MessageSquare className="w-4 h-4 shrink-0" />;
+}
+
 function renderInlineMarkdown(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
   const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
@@ -72,7 +105,7 @@ function renderInlineMarkdown(text: string): ReactNode[] {
     const token = match[0];
     if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(
-        <strong key={`b-${keyIdx}`} className="font-semibold text-slate-900 dark:text-white">
+        <strong key={`b-${keyIdx}`} className="font-semibold text-white">
           {token.slice(2, -2)}
         </strong>,
       );
@@ -80,7 +113,7 @@ function renderInlineMarkdown(text: string): ReactNode[] {
       parts.push(
         <code
           key={`c-${keyIdx}`}
-          className="px-1 py-0.5 rounded bg-slate-200/80 dark:bg-[#172a50] text-[12px] font-mono"
+          className="px-1.5 py-0.5 rounded-md bg-sky-950/75 border border-sky-400/20 text-sky-200 text-[12px] font-mono"
         >
           {token.slice(1, -1)}
         </code>,
@@ -101,13 +134,16 @@ function SafeAgentMarkdown({content}: {content: string}) {
   const lines = content.split('\n');
   const blocks: ReactNode[] = [];
   let listItems: string[] = [];
+  let codeLines: string[] = [];
+  let inCodeBlock = false;
+  let codeLang = '';
 
   const flushList = (keySuffix: number) => {
     if (listItems.length === 0) return;
     blocks.push(
-      <ul key={`list-${keySuffix}`} className="list-disc pl-4 space-y-1 my-1.5">
+      <ul key={`list-${keySuffix}`} className="space-y-1.5 my-2 pl-4 list-disc marker:text-sky-400/80">
         {listItems.map((item, idx) => (
-          <li key={idx} className="leading-relaxed">
+          <li key={idx} className="leading-[1.6] text-slate-200">
             {renderInlineMarkdown(item)}
           </li>
         ))}
@@ -116,43 +152,85 @@ function SafeAgentMarkdown({content}: {content: string}) {
     listItems = [];
   };
 
+  const flushCode = (keySuffix: number) => {
+    if (codeLines.length === 0) return;
+    blocks.push(
+      <div
+        key={`code-${keySuffix}`}
+        className="my-2.5 rounded-xl overflow-hidden border border-white/[0.1] bg-[#030916]"
+      >
+        {codeLang && (
+          <div className="px-3 py-1.5 border-b border-white/[0.08] text-[10px] font-mono text-slate-400 tracking-wide">
+            {codeLang}
+          </div>
+        )}
+        <pre className="p-3 overflow-x-auto text-[12px] font-mono text-sky-100 leading-relaxed">
+          <code>{codeLines.join('\n')}</code>
+        </pre>
+      </div>,
+    );
+    codeLines = [];
+    codeLang = '';
+  };
+
   lines.forEach((rawLine, idx) => {
-    const line = rawLine.trim();
-    if (!line) {
+    const trimmed = rawLine.trim();
+
+    if (trimmed.startsWith('```')) {
+      flushList(idx);
+      if (inCodeBlock) {
+        flushCode(idx);
+        inCodeBlock = false;
+      } else {
+        inCodeBlock = true;
+        codeLang = trimmed.slice(3).trim();
+      }
+      return;
+    }
+
+    if (inCodeBlock) {
+      codeLines.push(rawLine);
+      return;
+    }
+
+    if (!trimmed) {
       flushList(idx);
       return;
     }
 
-    if (line.startsWith('### ') || line.startsWith('## ') || line.startsWith('# ')) {
+    if (trimmed.startsWith('### ') || trimmed.startsWith('## ') || trimmed.startsWith('# ')) {
       flushList(idx);
-      const headingText = line.replace(/^#{1,3}\s+/, '');
+      const headingText = trimmed.replace(/^#{1,3}\s+/, '');
       blocks.push(
-        <div
+        <h4
           key={`h-${idx}`}
-          className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-sky-400 pt-2 pb-0.5"
+          className="text-[12.5px] font-semibold tracking-tight text-sky-300 pt-2.5 pb-0.5 font-['Outfit',var(--font-display)]"
         >
           {renderInlineMarkdown(headingText)}
-        </div>,
+        </h4>,
       );
       return;
     }
 
-    if (/^[-*]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
-      listItems.push(line.replace(/^([-*]|\d+\.)\s+/, ''));
+    if (/^[-*]\s+/.test(trimmed) || /^\d+\.\s+/.test(trimmed)) {
+      listItems.push(trimmed.replace(/^([-*]|\d+\.)\s+/, ''));
       return;
     }
 
     flushList(idx);
     blocks.push(
-      <p key={`p-${idx}`} className="leading-relaxed my-1">
-        {renderInlineMarkdown(line)}
+      <p key={`p-${idx}`} className="leading-[1.65] my-1.5 text-slate-200">
+        {renderInlineMarkdown(trimmed)}
       </p>,
     );
   });
 
+  if (inCodeBlock) {
+    flushCode(lines.length);
+  }
   flushList(lines.length);
 
-  return <div className="text-[13px] text-slate-700 dark:text-slate-200 space-y-0.5">{blocks}</div>;
+  return <div className="text-[13.5px] space-y-0.5 break-words">{blocks}</div>;
 }
 
 function DraftApprovalCard({
@@ -181,37 +259,37 @@ function DraftApprovalCard({
     .filter((i): i is CommunityIssue => Boolean(i));
 
   return (
-    <div className="mt-2.5 rounded-lg border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-950/25 p-3 space-y-2">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+    <div className="mt-3 rounded-xl border border-amber-400/28 bg-amber-950/20 backdrop-blur-sm p-3.5 space-y-2.5">
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="min-w-0 space-y-0.5">
+          <div className="text-[11px] font-medium text-amber-300 flex items-center gap-1.5 flex-wrap">
             <FileText className="w-3.5 h-3.5 shrink-0" />
             <span>
               AI Draft · {draft.draftType === 'announcement' ? 'Community Announcement' : 'Follow-Up Reminder'} · Requires Human Approval
             </span>
           </div>
-          <div className="text-xs font-semibold text-slate-900 dark:text-white mt-0.5">
+          <div className="text-[13px] font-semibold text-white">
             {draft.title}
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="text-[11px] text-slate-400">
             Audience: {draft.audience}
           </div>
         </div>
         <button
           type="button"
           onClick={handleCopy}
-          className="min-h-[32px] px-2.5 py-1 rounded-md border border-amber-300 dark:border-amber-600/50 bg-white dark:bg-[#0b162c] text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#11203d] inline-flex items-center gap-1 shrink-0"
+          className="min-h-[34px] px-2.5 py-1 rounded-lg border border-amber-400/35 bg-white/[0.04] hover:bg-white/[0.09] text-[11px] font-medium text-slate-100 inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
         >
-          {copied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+          {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
 
-      <pre className="whitespace-pre-wrap font-sans text-xs text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-[#081124] border border-amber-200/70 dark:border-amber-800/40 rounded-md p-2.5 leading-relaxed">
+      <pre className="whitespace-pre-wrap font-sans text-[12.5px] text-slate-200 bg-[#040a16]/85 border border-white/[0.08] rounded-lg p-3 leading-relaxed">
         {draft.body}
       </pre>
 
-      <div className="text-[11px] text-amber-900 dark:text-amber-200">
+      <div className="text-[11px] text-amber-200/90 leading-relaxed">
         {draft.recommendedNextStep}
       </div>
 
@@ -222,9 +300,10 @@ function DraftApprovalCard({
               key={issue.id}
               type="button"
               onClick={() => onOpenIssue(issue)}
-              className="px-2 py-1 rounded border border-slate-300 dark:border-[#2a436e] bg-white dark:bg-[#0b162c] text-[11px] font-medium text-blue-700 dark:text-sky-400 hover:underline"
+              className="min-h-[32px] px-2.5 py-1 rounded-lg border border-sky-400/25 bg-white/[0.04] hover:bg-sky-500/15 text-[11px] font-medium text-sky-300 inline-flex items-center gap-1 transition-colors cursor-pointer"
             >
-              Open: {issue.title.slice(0, 42)}
+              <span className="truncate max-w-[200px]">Open: {issue.title.slice(0, 42)}</span>
+              <ArrowUpRight className="w-3 h-3 shrink-0" />
             </button>
           ))}
         </div>
@@ -240,11 +319,13 @@ export function EchoAssistantDrawer({
   onClose,
   onOpenIssue,
 }: EchoAssistantDrawerProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [contextInfo, setContextInfo] = useState<AgentContextInfo | null>(null);
   const [contextLoading, setContextLoading] = useState(false);
   const [messages, setMessages] = useState<AgentChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [selectedPrompt, setSelectedPrompt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expandedTools, setExpandedTools] = useState<Record<number, boolean>>({});
   const [auditOpen, setAuditOpen] = useState(false);
@@ -265,6 +346,7 @@ export function EchoAssistantDrawer({
       setError(null);
       setAuditOpen(false);
       setAuditLogs([]);
+      setSelectedPrompt(null);
     }
   }, [authIdentityKey]);
 
@@ -298,7 +380,7 @@ export function EchoAssistantDrawer({
     if (!open) return;
     const focusTimer = window.setTimeout(() => {
       inputRef.current?.focus();
-    }, 50);
+    }, 80);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -310,13 +392,14 @@ export function EchoAssistantDrawer({
   }, [open, onClose]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({behavior: 'smooth'});
-  }, [messages.length, sending]);
+    messagesEndRef.current?.scrollIntoView({behavior: prefersReducedMotion ? 'auto' : 'smooth'});
+  }, [messages.length, sending, prefersReducedMotion]);
 
   if (!open) return null;
 
   const isAdminViewer =
     contextInfo?.role === 'country_admin' || contextInfo?.role === 'global_admin';
+  const isReady = !contextLoading && !error && Boolean(contextInfo);
 
   const handleToggleAudit = async () => {
     if (auditOpen) {
@@ -337,9 +420,13 @@ export function EchoAssistantDrawer({
     }
   };
 
-  const submitPrompt = async (promptText: string) => {
+  const submitPrompt = async (promptText: string, fromSuggested = false) => {
     const trimmed = promptText.trim();
     if (!trimmed || sending) return;
+
+    if (fromSuggested) {
+      setSelectedPrompt(trimmed);
+    }
 
     setError(null);
     const historySnapshot = messages.slice(-8).map((m) => ({
@@ -370,6 +457,7 @@ export function EchoAssistantDrawer({
       setError(err instanceof Error ? err.message : 'ECHO AI could not process that request.');
     } finally {
       setSending(false);
+      setSelectedPrompt(null);
     }
   };
 
@@ -382,36 +470,55 @@ export function EchoAssistantDrawer({
     setMessages([]);
     setExpandedTools({});
     setError(null);
+    setSelectedPrompt(null);
   };
+
+  const hasSuggestedPrompts =
+    Boolean(contextInfo?.suggestedQuestions) && contextInfo!.suggestedQuestions.length > 0;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="ECHO AI Community Intelligence Assistant"
-      className="fixed inset-0 z-[495] bg-slate-950/35 dark:bg-[#020617]/75 flex justify-end"
+      className="fixed inset-0 z-[495] bg-[#020617]/72 backdrop-blur-[6px] flex justify-end overflow-hidden"
     >
-      <div className="flex-1" onClick={onClose} aria-hidden="true" />
+      <div className="flex-1 min-w-0" onClick={onClose} aria-hidden="true" />
 
-      <aside className="w-full sm:w-[460px] max-w-full h-full supports-[height:100dvh]:h-[100dvh] bg-white dark:bg-[#0b162c] border-l border-slate-200 dark:border-[#1e3358] shadow-2xl flex flex-col">
+      <motion.aside
+        initial={prefersReducedMotion ? false : {x: 42, opacity: 0.72}}
+        animate={{x: 0, opacity: 1}}
+        transition={{duration: 0.28, ease: [0.16, 1, 0.3, 1]}}
+        className="relative w-full sm:w-[500px] lg:w-[540px] max-w-full h-full supports-[height:100dvh]:h-[100dvh] flex flex-col overflow-hidden text-slate-100 border-l border-sky-300/15 shadow-[-20px_0_60px_-20px_rgba(2,6,23,0.92)]"
+        style={{
+          background:
+            'radial-gradient(ellipse 90% 42% at 50% -8%, rgba(56, 189, 248, 0.14) 0%, rgba(15, 41, 92, 0.18) 38%, transparent 72%), linear-gradient(180deg, #071226 0%, #050d1c 48%, #040915 100%)',
+        }}
+      >
+        {/* Top subtle glass specular edge */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/35 to-transparent z-20"
+        />
+
         {/* Header */}
-        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-slate-200 dark:border-[#1e3358] flex items-start justify-between gap-3 shrink-0">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#0f295c] dark:bg-sky-400 text-white dark:text-slate-950 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">
+        <header className="relative z-10 px-4 sm:px-5 py-3.5 bg-[#071329]/72 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white/[0.04] border border-sky-300/20 flex items-center justify-center shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+              <EchoRobotAvatar size="sm" thinking={sending} />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <h2 className="text-[15px] font-semibold text-white tracking-tight font-['Outfit',var(--font-display)] truncate">
                 ECHO AI
               </h2>
-            </div>
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5 flex-wrap">
-              <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" />
-              <span>
-                {contextLoading
-                  ? 'Verifying scope...'
-                  : contextInfo?.scopeLabel || 'Public Platform Assistant'}
-              </span>
+              <div className="text-[11px] font-medium text-slate-400 flex items-center gap-1.5 min-w-0">
+                <ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span className="truncate">
+                  {contextLoading
+                    ? 'Verifying scope...'
+                    : contextInfo?.scopeLabel || 'Public Platform Assistant'}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -423,13 +530,13 @@ export function EchoAssistantDrawer({
                 title="View recent AI activity audit log"
                 aria-label="Toggle AI audit trail"
                 aria-expanded={auditOpen}
-                className={`min-h-[38px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+                className={`min-h-[40px] px-2.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                   auditOpen
-                    ? 'bg-blue-50 dark:bg-[#172a50] text-blue-700 dark:text-sky-300'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#11203d]'
+                    ? 'bg-sky-500/18 border-sky-400/40 text-sky-200'
+                    : 'bg-white/[0.03] border-white/[0.08] text-slate-300 hover:bg-white/[0.08] hover:text-white'
                 }`}
               >
-                <ClipboardList className="w-3.5 h-3.5" />
+                <ClipboardList className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">Audit</span>
               </button>
             )}
@@ -439,7 +546,7 @@ export function EchoAssistantDrawer({
                 onClick={handleResetChat}
                 title="New conversation"
                 aria-label="Start new conversation"
-                className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#11203d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.08] border border-transparent hover:border-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -448,15 +555,15 @@ export function EchoAssistantDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close ECHO AI"
-              className="min-h-[40px] min-w-[40px] -mr-1.5 flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#11203d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+              className="min-h-[42px] min-w-[42px] -mr-1 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.08] border border-transparent hover:border-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-        </div>
+        </header>
 
-        {/* Access & Safety Notice */}
-        <div className="px-4 sm:px-5 py-2 bg-slate-50 dark:bg-[#081124] border-b border-slate-200 dark:border-[#1e3358] text-[11px] text-slate-600 dark:text-slate-400 shrink-0">
+        {/* Quiet Scope & Safety Line */}
+        <div className="px-4 sm:px-5 py-2 bg-white/[0.018] border-b border-white/[0.06] text-[11px] text-slate-400 leading-snug shrink-0">
           {contextInfo?.accessLevel === 'authorized'
             ? 'Authorized intelligence mode · Scoped strictly to your verified leadership/admin region. Drafts always require human approval.'
             : 'Public guidance mode · Ask how ECHO works or paste a draft report for suggestions. Leadership analytics require verification.'}
@@ -464,22 +571,22 @@ export function EchoAssistantDrawer({
 
         {/* Optional Admin Audit Panel */}
         {auditOpen && isAdminViewer && (
-          <div className="px-4 sm:px-5 py-3 bg-slate-50/90 dark:bg-[#081124] border-b border-slate-200 dark:border-[#1e3358] max-h-52 overflow-y-auto shrink-0 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-900 dark:text-white">
+          <div className="px-4 sm:px-5 py-3 bg-[#040a16]/90 backdrop-blur-md border-b border-white/[0.08] max-h-56 overflow-y-auto echo-ai-scroll shrink-0 space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold text-white">
               <span>Recent AI Activity Log (Non-PII)</span>
-              <span className="font-mono-tabular text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="font-mono-tabular text-[11px] text-slate-400">
                 {auditLogs.length} entries
               </span>
             </div>
             {auditLoading ? (
-              <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 py-2">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <div className="text-xs text-slate-400 flex items-center gap-2 py-2">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-400" />
                 <span>Loading audit records...</span>
               </div>
             ) : auditError ? (
-              <p className="text-xs text-red-700 dark:text-red-300">{auditError}</p>
+              <p className="text-xs text-red-300">{auditError}</p>
             ) : auditLogs.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-400">
                 No AI agent sessions recorded on this server instance yet.
               </p>
             ) : (
@@ -487,21 +594,23 @@ export function EchoAssistantDrawer({
                 {auditLogs.slice(0, 12).map((entry) => (
                   <div
                     key={entry.id}
-                    className="p-2 rounded-lg bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] text-[11px] space-y-0.5"
+                    className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] text-[11px] space-y-0.5"
                   >
-                    <div className="flex items-center justify-between gap-2 font-medium text-slate-900 dark:text-slate-100">
+                    <div className="flex items-center justify-between gap-2 font-medium text-slate-100">
                       <span>
-                        {ROLE_LABELS[entry.actorRole] || entry.actorRole} · {entry.country === 'ALL' ? 'Global' : entry.country}
+                        {ROLE_LABELS[entry.actorRole] || entry.actorRole} ·{' '}
+                        {entry.country === 'ALL' ? 'Global' : entry.country}
                       </span>
-                      <span className="font-mono-tabular text-[10px] text-slate-500 dark:text-slate-400">
+                      <span className="font-mono-tabular text-[10px] text-slate-400">
                         {new Date(entry.createdAtIso).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
                       </span>
                     </div>
-                    <div className="text-slate-500 dark:text-slate-400 truncate">
-                      {ACTION_LABELS[entry.action] || entry.action} · {entry.toolSummary} · {entry.status}
+                    <div className="text-slate-400 truncate">
+                      {ACTION_LABELS[entry.action] || entry.action} · {entry.toolSummary} ·{' '}
+                      {entry.status}
                     </div>
                   </div>
                 ))}
@@ -511,62 +620,116 @@ export function EchoAssistantDrawer({
         )}
 
         {/* Messages Scroll Viewport */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-5 py-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain echo-ai-scroll px-4 sm:px-6 py-5 space-y-5">
           {messages.length === 0 ? (
-            <div className="space-y-4 pt-2">
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#11203d]/60 border border-slate-200 dark:border-[#1e3358] space-y-1.5">
-                <div className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Bot className="w-4 h-4 text-blue-600 dark:text-sky-400" />
-                  <span>ECHO Community Intelligence Agent</span>
+            <motion.div
+              initial={prefersReducedMotion ? false : {opacity: 0, y: 10}}
+              animate={{opacity: 1, y: 0}}
+              transition={{duration: 0.35, ease: [0.16, 1, 0.3, 1]}}
+              className="flex flex-col items-center justify-start pt-2 sm:pt-5 pb-2 space-y-6"
+            >
+              {/* Hero Welcome Section */}
+              <div className="flex flex-col items-center text-center max-w-md space-y-3 px-2">
+                <div className="relative py-2 sm:py-3">
+                  <EchoRobotAvatar size="lg" thinking={contextLoading} />
                 </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+
+                <div className="space-y-1.5">
+                  <h3 className="text-[22px] sm:text-[26px] font-semibold tracking-tight text-white font-['Outfit',var(--font-display)] text-balance">
+                    ECHO Intelligence
+                  </h3>
+                  <p className="text-[13.5px] font-medium text-sky-300/95">
+                    Your community intelligence assistant.
+                  </p>
+                </div>
+
+                <p className="text-[12.5px] sm:text-[13px] text-slate-400 leading-relaxed max-w-sm">
                   {contextInfo?.accessLevel === 'authorized'
-                    ? 'Ask natural-language questions about unresolved reports, recurring categories, location clusters, or draft community announcements within your authorized area.'
-                    : 'Ask how ECHO reporting and escalations work, or paste a draft issue description to get category recommendations and duplicate checks.'}
+                    ? 'Analyse authorized community reports, identify patterns and clusters, and summarize community issues or draft updates for your area.'
+                    : 'Analyse how ECHO reporting and escalations work, identify potential duplicate reports, and summarize draft descriptions before submitting.'}
                 </p>
+
+                {/* Honest readiness line reflecting real backend context fetch state */}
+                {isReady && (
+                  <div className="pt-0.5 text-[11px] font-medium text-sky-300/80 inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      Ready ·{' '}
+                      {contextInfo?.accessLevel === 'authorized'
+                        ? 'Authorized Intelligence Scope'
+                        : 'Public Guidance Scope'}
+                    </span>
+                  </div>
+                )}
               </div>
 
-              {contextInfo?.suggestedQuestions && contextInfo.suggestedQuestions.length > 0 && (
-                <div className="space-y-2">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                    Suggested Prompts
+              {/* Suggested Prompts Grid */}
+              {hasSuggestedPrompts && (
+                <div className="w-full space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between px-0.5">
+                    <span className="text-[11.5px] font-medium text-slate-400">
+                      Suggested prompts
+                    </span>
                   </div>
-                  <div className="space-y-2">
-                    {contextInfo.suggestedQuestions.map((q) => (
-                      <button
-                        key={q}
-                        type="button"
-                        disabled={sending}
-                        onClick={() => void submitPrompt(q)}
-                        className="w-full text-left p-2.5 rounded-lg border border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#081124] hover:border-blue-500 dark:hover:border-sky-400 hover:bg-slate-50 dark:hover:bg-[#11203d] text-xs text-slate-700 dark:text-slate-200 transition-colors"
-                      >
-                        {q}
-                      </button>
-                    ))}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {contextInfo!.suggestedQuestions.map((q, qIdx, arr) => {
+                      const isSelected = selectedPrompt === q && sending;
+                      const spanFull = arr.length % 2 === 1 && qIdx === arr.length - 1;
+                      return (
+                        <button
+                          key={q}
+                          type="button"
+                          disabled={sending}
+                          onClick={() => void submitPrompt(q, true)}
+                          className={`group w-full min-h-[56px] text-left p-3.5 rounded-2xl border transition-all duration-200 flex items-start gap-2.5 cursor-pointer disabled:opacity-55 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                            spanFull ? 'sm:col-span-2' : ''
+                          } ${
+                            isSelected
+                              ? 'bg-sky-500/15 border-sky-400/55 shadow-[0_0_20px_-8px_rgba(56,189,248,0.45)]'
+                              : 'bg-white/[0.03] hover:bg-white/[0.065] border-white/[0.08] hover:border-sky-400/35 hover:-translate-y-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]'
+                          }`}
+                        >
+                          <span className="mt-0.5 text-sky-400/90 group-hover:text-sky-300 transition-colors shrink-0">
+                            {getPromptIcon(q)}
+                          </span>
+                          <span className="text-[12.5px] leading-snug text-slate-200 group-hover:text-white flex-1 min-w-0">
+                            {q}
+                          </span>
+                          <ArrowUpRight className="w-3.5 h-3.5 mt-0.5 text-slate-500 group-hover:text-sky-300 opacity-0 group-hover:opacity-100 transition-all shrink-0" />
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
-            </div>
+            </motion.div>
           ) : (
             messages.map((msg, idx) => {
               const isUser = msg.role === 'user';
               const toolsExpanded = Boolean(expandedTools[idx]);
               return (
-                <div
+                <motion.div
                   key={idx}
+                  initial={prefersReducedMotion ? false : {opacity: 0, y: 8}}
+                  animate={{opacity: 1, y: 0}}
+                  transition={{duration: 0.24, ease: [0.16, 1, 0.3, 1]}}
                   className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                 >
-                  <div
-                    className={`max-w-[92%] rounded-xl px-3.5 py-2.5 ${
-                      isUser
-                        ? 'bg-[#0f295c] text-white dark:bg-sky-400 dark:text-slate-950 text-[13px] leading-relaxed'
-                        : 'bg-slate-50 dark:bg-[#11203d]/75 border border-slate-200 dark:border-[#1e3358] w-full'
-                    }`}
-                  >
-                    {isUser ? (
-                      <p className="whitespace-pre-wrap">{msg.text}</p>
-                    ) : (
-                      <>
+                  {isUser ? (
+                    <div className="max-w-[88%] rounded-2xl rounded-tr-md px-4 py-2.5 bg-gradient-to-br from-blue-600/90 to-[#0f295c] border border-sky-300/25 text-white text-[13.5px] leading-relaxed shadow-[0_8px_24px_-12px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.22)]">
+                      <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                    </div>
+                  ) : (
+                    <div className="w-full space-y-2">
+                      <div className="flex items-center gap-2">
+                        <EchoRobotAvatar size="xs" />
+                        <span className="text-[11.5px] font-medium text-sky-300/90 font-['Outfit',var(--font-display)]">
+                          ECHO Intelligence
+                        </span>
+                      </div>
+
+                      <div className="pl-8 space-y-1.5">
                         <SafeAgentMarkdown content={msg.text} />
 
                         {msg.draftsPrepared &&
@@ -583,7 +746,7 @@ export function EchoAssistantDrawer({
                           ))}
 
                         {msg.toolsUsed && msg.toolsUsed.length > 0 && (
-                          <div className="mt-2.5 pt-2 border-t border-slate-200/80 dark:border-[#1e3358]">
+                          <div className="pt-2">
                             <button
                               type="button"
                               aria-expanded={toolsExpanded}
@@ -593,19 +756,17 @@ export function EchoAssistantDrawer({
                                   [idx]: !prev[idx],
                                 }))
                               }
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-sky-300 transition-colors rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                             >
                               {toolsExpanded ? (
-                                <ChevronDown className="w-3 h-3" />
+                                <ChevronDown className="w-3.5 h-3.5" />
                               ) : (
-                                <ChevronRight className="w-3 h-3" />
+                                <ChevronRight className="w-3.5 h-3.5" />
                               )}
-                              <span>
-                                Sources reviewed ({msg.toolsUsed.length})
-                              </span>
+                              <span>Sources reviewed ({msg.toolsUsed.length})</span>
                             </button>
                             {toolsExpanded && (
-                              <ul className="mt-1 pl-4 text-[11px] text-slate-500 dark:text-slate-400 list-disc space-y-0.5">
+                              <ul className="mt-1.5 pl-4 text-[11.5px] text-slate-400 list-disc marker:text-sky-400/60 space-y-0.5">
                                 {msg.toolsUsed.map((toolName) => (
                                   <li key={toolName}>{TOOL_LABELS[toolName] || toolName}</li>
                                 ))}
@@ -613,41 +774,56 @@ export function EchoAssistantDrawer({
                             )}
                           </div>
                         )}
-                      </>
-                    )}
-                  </div>
-                </div>
+                      </div>
+                    </div>
+                  )}
+                </motion.div>
               );
             })
           )}
 
           {sending && (
-            <div role="status" aria-live="polite" className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 py-1">
-              <Loader2 className="w-4 h-4 animate-spin text-blue-600 dark:text-sky-400" />
-              <span>Querying authorized records and reasoning...</span>
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-2.5 py-1.5 text-xs text-slate-300"
+            >
+              <EchoRobotAvatar size="xs" thinking />
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1" aria-hidden="true">
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400 echo-ai-dot" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400 echo-ai-dot" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-sky-400 echo-ai-dot" />
+                </span>
+                <span className="text-slate-400">Analysing authorized records...</span>
+              </div>
             </div>
           )}
 
           {error && (
-            <div role="alert" className="p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>{error}</span>
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-red-950/45 border border-red-400/30 text-xs text-red-200 flex items-start gap-2.5"
+            >
+              <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <span className="leading-relaxed">{error}</span>
             </div>
           )}
 
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input Composer */}
+        {/* Premium Dark Liquid-Glass Message Composer */}
         <form
           onSubmit={handleFormSubmit}
-          className="px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#0b162c] shrink-0 space-y-1.5"
+          className="relative z-10 px-4 sm:px-5 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-[#050c1b]/82 backdrop-blur-xl border-t border-white/[0.07] shrink-0 space-y-2"
         >
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-2 p-1.5 pl-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.11] transition-all duration-200 focus-within:border-sky-400/55 focus-within:bg-white/[0.055] focus-within:shadow-[0_0_0_3px_rgba(56,189,248,0.12),0_10px_28px_-12px_rgba(14,165,233,0.45)]">
             <textarea
               ref={inputRef}
               rows={2}
               value={input}
+              disabled={sending}
               aria-label="Message ECHO AI"
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
@@ -662,22 +838,26 @@ export function EchoAssistantDrawer({
                   : 'Ask how ECHO works or paste a draft issue report...'
               }
               maxLength={2500}
-              className="flex-1 resize-none px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+              className="flex-1 min-w-0 resize-none py-1.5 text-[13.5px] leading-relaxed bg-transparent text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
               aria-label="Send message to ECHO AI"
-              className="min-h-[44px] min-w-[44px] px-3.5 rounded-lg bg-[#0f295c] dark:bg-sky-400 text-white dark:text-slate-950 hover:bg-[#173b82] dark:hover:bg-sky-300 disabled:opacity-45 flex items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+              className="min-h-[44px] min-w-[44px] rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:border-white/[0.06] disabled:shadow-none text-slate-950 border border-sky-200/45 shadow-[0_6px_18px_-6px_rgba(56,189,248,0.6),inset_0_1px_0_rgba(255,255,255,0.55)] flex items-center justify-center shrink-0 transition-all duration-150 active:scale-[0.94] cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
             >
-              <Send className="w-4 h-4" />
+              {sending ? (
+                <Loader2 className="w-4 h-4 animate-spin text-sky-300" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
             </button>
           </div>
-          <div className="text-[10px] text-slate-400 dark:text-slate-500">
+          <div className="text-[10.5px] text-slate-500 text-center sm:text-left px-1">
             AI recommendations are advisory only · Never fabricates report data or acts without approval
           </div>
         </form>
-      </aside>
+      </motion.aside>
     </div>
   );
 }
