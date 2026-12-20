@@ -42,6 +42,7 @@ import {NotificationsView} from './components/NotificationsView';
 import {AccountLeaderView} from './components/AccountLeaderView';
 import {AdminVerificationView} from './components/AdminVerificationView';
 import {MobileNavDrawer, type EchoTab} from './components/MobileNavDrawer';
+import {LiquidNavTabs} from './components/LiquidNavTabs';
 import {EchoSplashScreen} from './components/EchoSplashScreen';
 import {EchoWordmark} from './components/EchoWordmark';
 import {UserAvatar} from './components/UserAvatar';
@@ -798,79 +799,14 @@ function EchoWorkspace() {
           </button>
         </div>
 
-        {/* Zone 2: Concise single-line navigation links (tablet & desktop only) */}
-        <nav
-          aria-label="Main navigation"
-          className="echo-header-nav hidden md:flex items-center gap-5 lg:gap-7 overflow-visible font-['Outfit',var(--font-display)] text-[15px] font-semibold tracking-[-0.01em]"
-        >
-          <button
-            type="button"
-            data-active={activeTab === 'map' ? 'true' : 'false'}
-            onClick={() => setActiveTab('map')}
-            className={`echo-nav-tab relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
-              activeTab === 'map'
-                ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300'
-            }`}
-          >
-            <span className="echo-nav-tab-label inline-block">
-              Live Map
-            </span>
-          </button>
-          <button
-            type="button"
-            data-active={activeTab === 'history' ? 'true' : 'false'}
-            onClick={() => setActiveTab('history')}
-            className={`echo-nav-tab relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
-              activeTab === 'history'
-                ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400'
-                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300'
-            }`}
-          >
-            <span className="echo-nav-tab-label inline-block">
-              History
-            </span>
-          </button>
-          {userProfile && (
-            <button
-              type="button"
-              data-active={activeTab === 'notifications' ? 'true' : 'false'}
-              onClick={() => setActiveTab('notifications')}
-              aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
-              className={`echo-nav-tab relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
-                activeTab === 'notifications'
-                  ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300'
-              }`}
-            >
-              <span className="echo-nav-tab-label inline-flex items-center gap-1.5">
-                <Bell className="w-4 h-4 shrink-0" />
-                <span>Notifications</span>
-                {unreadCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-red-600 text-white font-mono-tabular text-[11px] leading-none font-semibold">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
-                )}
-              </span>
-            </button>
-          )}
-          {userProfile && adminRecord?.active && (
-            <button
-              type="button"
-              data-active={activeTab === 'admin' ? 'true' : 'false'}
-              onClick={() => setActiveTab('admin')}
-              className={`echo-nav-tab relative py-1.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
-                activeTab === 'admin'
-                  ? 'text-blue-700 dark:text-white after:bg-blue-600 dark:after:bg-sky-400'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white after:bg-slate-900 dark:after:bg-sky-300'
-              }`}
-            >
-              <span className="echo-nav-tab-label inline-block">
-                Verification
-              </span>
-            </button>
-          )}
-        </nav>
+        {/* Zone 2: Concise single-line liquid-glass navigation (tablet & desktop only) */}
+        <LiquidNavTabs
+          activeTab={activeTab}
+          showNotifications={Boolean(userProfile)}
+          showAdmin={Boolean(userProfile && adminRecord?.active)}
+          unreadCount={unreadCount}
+          onSelectTab={(tab) => setActiveTab(tab)}
+        />
 
         {/* Zone 3: Install App + WhatsApp Channel + Mobile bell + Desktop Account Menu / Sign In + Primary Report CTA */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
