@@ -236,7 +236,7 @@ export function NotificationsView({
             type="button"
             disabled={markingAll}
             onClick={handleMarkAllRead}
-            className="min-h-[38px] px-3.5 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-[#2a436e] bg-white dark:bg-[#11203d] rounded-lg hover:bg-slate-50 dark:hover:bg-[#172a50] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+            className="echo-liquid-control min-h-[38px] px-4 py-2 text-xs font-medium text-slate-900 dark:text-slate-100 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
           >
             <CheckCheck className="w-3.5 h-3.5" />
             <span>{markingAll ? 'Updating...' : 'Mark all as read'}</span>
@@ -245,14 +245,14 @@ export function NotificationsView({
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0b162c] border border-slate-200/80 dark:border-[#1e3358] rounded-xl w-fit max-w-full overflow-x-auto">
+      <div className="echo-liquid-segment flex items-center gap-1 p-1 rounded-full w-fit max-w-full overflow-x-auto">
         <button
           type="button"
           onClick={() => setFilter('all')}
-          className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+          className={`px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
             filter === 'all'
-              ? 'bg-white dark:bg-[#16294d] text-blue-700 dark:text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'echo-liquid-segment-active'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           All (<span className="font-mono-tabular">{notifications.length}</span>)
@@ -260,10 +260,10 @@ export function NotificationsView({
         <button
           type="button"
           onClick={() => setFilter('unread')}
-          className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+          className={`px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
             filter === 'unread'
-              ? 'bg-white dark:bg-[#16294d] text-blue-700 dark:text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'echo-liquid-segment-active'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           Unread (<span className="font-mono-tabular">{unreadIds.length}</span>)
@@ -271,10 +271,10 @@ export function NotificationsView({
         <button
           type="button"
           onClick={() => setFilter('older')}
-          className={`px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+          className={`px-3.5 py-1.5 text-xs font-medium rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
             filter === 'older'
-              ? 'bg-white dark:bg-[#16294d] text-blue-700 dark:text-white shadow-sm'
-              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              ? 'echo-liquid-segment-active'
+              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           Read &amp; Older (<span className="font-mono-tabular">{readCount}</span>)
@@ -550,7 +550,7 @@ export function NotificationsView({
           <button
             type="button"
             onClick={onLoadOlder}
-            className="min-h-[40px] px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-[#2a436e] bg-white dark:bg-[#0b162c] rounded-lg hover:bg-slate-50 dark:hover:bg-[#11203d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+            className="echo-liquid-control min-h-[40px] px-5 py-2 text-xs font-medium text-slate-700 dark:text-slate-100 rounded-full cursor-pointer"
           >
             Load older notifications
           </button>

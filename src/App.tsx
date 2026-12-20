@@ -773,7 +773,7 @@ function EchoWorkspace() {
   return (
     <div className="fixed inset-0 h-screen supports-[height:100dvh]:h-[100dvh] w-full overflow-hidden flex flex-col md:static md:inset-auto md:min-h-screen md:h-auto md:overflow-visible bg-slate-50 dark:bg-[#060d1f] text-slate-900 dark:text-slate-100">
       {/* Three-Zone Top Bar Contract */}
-      <header className="h-16 shrink-0 bg-white/95 dark:bg-[#0b162c]/95 backdrop-blur-md border-b border-slate-200 dark:border-[#1e3358] px-2.5 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-3 md:gap-6 sticky top-0 z-[460]">
+      <header className="echo-liquid-header h-16 shrink-0 px-2.5 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-3 md:gap-6 sticky top-0 z-[460]">
         {/* Zone 1: Mobile hamburger (phone only) + single wordmark */}
         <div className="flex items-center gap-0.5 sm:gap-1.5 md:gap-0 min-w-0 shrink-0">
           <button
@@ -838,10 +838,10 @@ function EchoWorkspace() {
                 aria-haspopup="menu"
                 aria-expanded={accountMenuOpen}
                 aria-label={isVerifiedLeader ? 'Account menu (Verified Leader)' : 'Account menu'}
-                className={`h-10 px-3 rounded-lg border inline-flex items-center gap-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+                className={`echo-liquid-control h-10 px-3 rounded-full inline-flex items-center gap-2 text-xs sm:text-sm font-medium cursor-pointer ${
                   activeTab === 'account' || accountMenuOpen
-                    ? 'border-blue-600 dark:border-sky-400 bg-blue-50/70 dark:bg-[#11203d] text-blue-700 dark:text-white'
-                    : 'border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#11203d]/70 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#11203d]'
+                    ? 'echo-liquid-control-active'
+                    : 'text-slate-700 dark:text-slate-100'
                 }`}
               >
                 <UserAvatar
@@ -867,7 +867,7 @@ function EchoWorkspace() {
                 <div
                   role="menu"
                   aria-label="Account options"
-                  className="absolute right-0 mt-2 w-64 rounded-xl bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] shadow-xl py-1.5 z-[520]"
+                  className="echo-liquid-surface absolute right-0 mt-2 w-64 rounded-2xl py-1.5 z-[520]"
                 >
                   <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-[#1e3358] flex items-start gap-2.5">
                     <UserAvatar
@@ -964,7 +964,7 @@ function EchoWorkspace() {
                 setAuthPromptReason(null);
                 setAuthModalOpen(true);
               }}
-              className="inline-flex h-9 sm:h-10 px-2 sm:px-3.5 rounded-lg border border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#11203d]/70 text-[11px] sm:text-sm font-semibold sm:font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#11203d] items-center whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+              className="echo-liquid-control inline-flex h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-full text-[11px] sm:text-sm font-semibold sm:font-medium text-slate-700 dark:text-slate-100 items-center whitespace-nowrap shrink-0 cursor-pointer"
             >
               Sign In
             </button>

@@ -224,14 +224,14 @@ export function IssueHistoryView({
         </div>
 
         {/* Scope Switch */}
-        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0b162c] border border-slate-200/80 dark:border-[#1e3358] rounded-xl self-start max-w-full overflow-x-auto">
+        <div className="echo-liquid-segment flex items-center gap-1 p-1 rounded-full self-start max-w-full overflow-x-auto">
           <button
             type="button"
             onClick={() => setScopeTab('public')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-full transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
               scopeTab === 'public'
-                ? 'bg-white dark:bg-[#16294d] text-blue-700 dark:text-white shadow-sm'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'echo-liquid-segment-active'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             All Communities
@@ -240,10 +240,10 @@ export function IssueHistoryView({
             <button
               type="button"
               onClick={() => setScopeTab('mine')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-full transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
                 scopeTab === 'mine'
-                  ? 'bg-white dark:bg-[#16294d] text-blue-700 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'echo-liquid-segment-active'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               My Reports
@@ -253,10 +253,10 @@ export function IssueHistoryView({
             <button
               type="button"
               onClick={() => setScopeTab('leader_area')}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+              className={`px-3.5 py-1.5 text-xs font-medium rounded-full transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
                 scopeTab === 'leader_area'
-                  ? 'bg-white dark:bg-[#16294d] text-blue-700 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'echo-liquid-segment-active'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               My Responsibility Area
@@ -266,17 +266,17 @@ export function IssueHistoryView({
       </div>
 
       {/* Filters Row */}
-      <div className="bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] rounded-xl p-4 space-y-3">
+      <div className="echo-liquid-surface rounded-2xl p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="lg:col-span-2 relative">
-            <Search className="w-4 h-4 text-slate-400 dark:text-slate-400 absolute left-3 top-3 pointer-events-none" />
+          <div className="lg:col-span-2 echo-liquid-field h-10 rounded-full flex items-center overflow-hidden">
+            <Search className="w-4 h-4 text-blue-600/80 dark:text-sky-300/90 ml-3.5 shrink-0 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search title, community, district..."
               aria-label="Search issue history"
-              className="w-full h-10 pl-9 pr-3 text-xs border border-slate-200 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+              className="w-full min-w-0 h-full pl-2.5 pr-3.5 text-xs bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none"
             />
           </div>
 
@@ -284,31 +284,27 @@ export function IssueHistoryView({
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-            className={`h-10 px-3 text-xs border rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400 ${
-              statusFilter !== 'all'
-                ? 'border-blue-500 dark:border-sky-400'
-                : 'border-slate-200 dark:border-[#2a436e]'
+            className={`echo-liquid-control h-10 px-3 text-xs rounded-full text-slate-900 dark:text-slate-100 ${
+              statusFilter !== 'all' ? 'echo-liquid-control-active font-medium' : ''
             }`}
           >
-            <option value="all">All statuses (incl. archive)</option>
-            <option value="unresolved">Active Unresolved</option>
-            <option value="resolved_recent">Resolved (≤3 days)</option>
-            <option value="resolved_archived">Archived Resolved (&gt;3 days)</option>
+            <option value="all" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">All statuses (incl. archive)</option>
+            <option value="unresolved" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">Active Unresolved</option>
+            <option value="resolved_recent" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">Resolved (≤3 days)</option>
+            <option value="resolved_archived" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">Archived Resolved (&gt;3 days)</option>
           </select>
 
           <select
             aria-label="Filter by category"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className={`h-10 px-3 text-xs border rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400 ${
-              categoryFilter !== 'all'
-                ? 'border-blue-500 dark:border-sky-400'
-                : 'border-slate-200 dark:border-[#2a436e]'
+            className={`echo-liquid-control h-10 px-3 text-xs rounded-full text-slate-900 dark:text-slate-100 ${
+              categoryFilter !== 'all' ? 'echo-liquid-control-active font-medium' : ''
             }`}
           >
-            <option value="all">All categories</option>
+            <option value="all" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">All categories</option>
             {ISSUE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
+              <option key={c} value={c} className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">
                 {c}
               </option>
             ))}
@@ -318,15 +314,13 @@ export function IssueHistoryView({
             aria-label="Filter by country"
             value={countryFilter}
             onChange={(e) => setCountryFilter(e.target.value)}
-            className={`h-10 px-3 text-xs border rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400 ${
-              countryFilter !== 'all'
-                ? 'border-blue-500 dark:border-sky-400'
-                : 'border-slate-200 dark:border-[#2a436e]'
+            className={`echo-liquid-control h-10 px-3 text-xs rounded-full text-slate-900 dark:text-slate-100 ${
+              countryFilter !== 'all' ? 'echo-liquid-control-active font-medium' : ''
             }`}
           >
-            <option value="all">All countries</option>
+            <option value="all" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">All countries</option>
             {countries.map((c) => (
-              <option key={c} value={c}>
+              <option key={c} value={c} className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">
                 {c}
               </option>
             ))}
@@ -337,15 +331,13 @@ export function IssueHistoryView({
               aria-label="Filter by escalation tier"
               value={tierFilter}
               onChange={(e) => setTierFilter(e.target.value)}
-              className={`w-full h-10 px-2.5 text-xs border rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400 ${
-                tierFilter !== 'all'
-                  ? 'border-blue-500 dark:border-sky-400'
-                  : 'border-slate-200 dark:border-[#2a436e]'
+              className={`echo-liquid-control w-full h-10 px-2.5 text-xs rounded-full text-slate-900 dark:text-slate-100 ${
+                tierFilter !== 'all' ? 'echo-liquid-control-active font-medium' : ''
               }`}
             >
-              <option value="all">All tiers</option>
+              <option value="all" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">All tiers</option>
               {ESCALATION_TIERS.map((t) => (
-                <option key={t} value={t}>
+                <option key={t} value={t} className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">
                   {TIER_LABELS[t]}
                 </option>
               ))}
@@ -354,11 +346,11 @@ export function IssueHistoryView({
               aria-label="Sort results"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="w-full h-10 px-2.5 text-xs border border-slate-200 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+              className="echo-liquid-control w-full h-10 px-2.5 text-xs rounded-full text-slate-900 dark:text-slate-100"
             >
-              <option value="newest">Newest</option>
-              <option value="confirmations">Most confirmed</option>
-              <option value="oldest_unresolved">Longest unresolved</option>
+              <option value="newest" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">Newest</option>
+              <option value="confirmations" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">Most confirmed</option>
+              <option value="oldest_unresolved" className="bg-white dark:bg-[#0b162c] text-slate-900 dark:text-slate-100">Longest unresolved</option>
             </select>
           </div>
         </div>

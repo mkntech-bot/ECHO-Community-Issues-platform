@@ -220,7 +220,7 @@ export function PWAInstallButton({variant = 'header', onAction}: PWAInstallButto
         <button
           type="button"
           onClick={() => void handleInstallClick()}
-          className="echo-install-btn group hidden sm:inline-flex relative overflow-hidden h-9 sm:h-10 px-3.5 rounded-lg border border-blue-300/85 dark:border-sky-400/45 bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 dark:from-[#0e2347] dark:via-[#122e5d] dark:to-[#0c335c] text-xs sm:text-sm font-semibold text-[#0f295c] dark:text-sky-200 shadow-[0_2px_10px_-2px_rgba(29,78,216,0.16)] dark:shadow-[0_2px_14px_-2px_rgba(56,189,248,0.22)] items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+          className="echo-install-btn echo-liquid-control group hidden sm:inline-flex relative overflow-hidden h-9 sm:h-10 px-3.5 rounded-full text-xs sm:text-sm font-semibold text-[#0f295c] dark:text-sky-200 items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <span
             aria-hidden="true"

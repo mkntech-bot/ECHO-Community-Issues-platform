@@ -208,12 +208,12 @@ export function MobileNavDrawer({
                   type="button"
                   tabIndex={open ? 0 : -1}
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full min-h-[48px] px-3.5 py-3 rounded-xl flex items-center justify-between gap-3 text-sm font-medium transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
-                    isActive
-                      ? 'bg-[#0f295c] text-white dark:bg-sky-400 dark:text-slate-950'
-                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#11203d] active:bg-slate-200 dark:active:bg-[#172a50]'
-                  }`}
-                >
+                    className={`w-full min-h-[48px] px-3.5 py-3 rounded-2xl flex items-center justify-between gap-3 text-sm font-medium transition-all text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400 ${
+                      isActive
+                        ? 'echo-liquid-btn text-white dark:text-slate-950'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 dark:hover:bg-[#11203d]/80 active:bg-slate-200/80 dark:active:bg-[#172a50]'
+                    }`}
+                  >
                   <span className="flex items-center gap-3 min-w-0">
                     <Icon className="w-5 h-5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -244,7 +244,7 @@ export function MobileNavDrawer({
                 onClose();
                 onOpenAiAssistant();
               }}
-              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl flex items-center gap-3 text-sm font-medium text-blue-700 dark:text-sky-300 bg-blue-50/70 dark:bg-[#11203d] hover:bg-blue-100/70 dark:hover:bg-[#172a50] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+              className="echo-liquid-btn w-full min-h-[44px] px-3.5 py-2.5 rounded-full flex items-center gap-3 text-sm font-semibold text-white dark:text-slate-950 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
             >
               <Sparkles className="w-4 h-4 shrink-0" />
               <span>ECHO AI Assistant</span>

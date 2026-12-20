@@ -211,9 +211,9 @@ export function SearchableCommunitySelect({
               </div>
 
               {/* Search input */}
-              <div className="px-4 py-3 border-b border-slate-200 dark:border-[#1e3358] bg-slate-50/70 dark:bg-[#071024] shrink-0 space-y-1.5">
-                <div className="relative flex items-center">
-                  <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 pointer-events-none" />
+              <div className="px-4 py-3 border-b border-slate-200/70 dark:border-[#1e3358] bg-slate-50/70 dark:bg-[#071024] shrink-0 space-y-1.5">
+                <div className="echo-liquid-field flex items-center h-11 rounded-full overflow-hidden">
+                  <Search className="w-4 h-4 text-blue-600/80 dark:text-sky-300/90 ml-3.5 shrink-0 pointer-events-none" />
                   <input
                     ref={inputRef}
                     type="search"
@@ -222,7 +222,7 @@ export function SearchableCommunitySelect({
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder={`Search any community in ${region || 'this region'}...`}
-                    className="w-full min-h-[42px] pl-9 pr-9 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                    className="w-full min-w-0 h-full pl-2.5 pr-3 text-sm bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none"
                   />
                   {query && (
                     <button
@@ -232,7 +232,7 @@ export function SearchableCommunitySelect({
                         inputRef.current?.focus();
                       }}
                       aria-label="Clear community search"
-                      className="absolute right-2 min-h-[32px] min-w-[32px] flex items-center justify-center rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                      className="mr-1.5 min-h-[32px] min-w-[32px] flex items-center justify-center rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-blue-100/50 dark:hover:bg-sky-400/15"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -359,9 +359,9 @@ export function SearchableCommunitySelect({
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="w-full min-h-[40px] px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 flex items-center justify-between gap-2 text-left focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400 cursor-pointer"
+        className="echo-liquid-control w-full min-h-[42px] px-3.5 py-2 text-sm rounded-xl text-slate-900 dark:text-slate-100 flex items-center justify-between gap-2 text-left cursor-pointer"
       >
-        <span className={`truncate ${value ? '' : 'text-slate-400 dark:text-slate-500'}`}>
+        <span className={`truncate ${value ? '' : 'text-slate-500 dark:text-slate-400'}`}>
           {value || 'Search or select community...'}
         </span>
         <ChevronDown className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />

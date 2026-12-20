@@ -278,14 +278,14 @@ function DraftApprovalCard({
         <button
           type="button"
           onClick={handleCopy}
-          className="min-h-[34px] px-2.5 py-1 rounded-lg border border-amber-400/35 bg-white/[0.04] hover:bg-white/[0.09] text-[11px] font-medium text-slate-100 inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+          className="min-h-[34px] px-3 py-1 rounded-full border border-amber-300/40 bg-amber-300/10 hover:bg-amber-300/18 backdrop-blur-sm text-[11px] font-medium text-slate-100 inline-flex items-center gap-1.5 shrink-0 transition-all active:scale-[0.96] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
         >
           {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
 
-      <pre className="whitespace-pre-wrap font-sans text-[12.5px] text-slate-200 bg-[#040a16]/85 border border-white/[0.08] rounded-lg p-3 leading-relaxed">
+      <pre className="whitespace-pre-wrap font-sans text-[12.5px] text-slate-200 bg-[#040a16]/85 border border-white/[0.08] rounded-xl p-3 leading-relaxed">
         {draft.body}
       </pre>
 
@@ -300,7 +300,7 @@ function DraftApprovalCard({
               key={issue.id}
               type="button"
               onClick={() => onOpenIssue(issue)}
-              className="min-h-[32px] px-2.5 py-1 rounded-lg border border-sky-400/25 bg-white/[0.04] hover:bg-sky-500/15 text-[11px] font-medium text-sky-300 inline-flex items-center gap-1 transition-colors cursor-pointer"
+              className="echo-liquid-control min-h-[32px] px-3 py-1 rounded-full text-[11px] font-medium text-sky-200 inline-flex items-center gap-1 cursor-pointer"
             >
               <span className="truncate max-w-[200px]">Open: {issue.title.slice(0, 42)}</span>
               <ArrowUpRight className="w-3 h-3 shrink-0" />
@@ -522,7 +522,7 @@ export function EchoAssistantDrawer({
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {isAdminViewer && (
               <button
                 type="button"
@@ -530,10 +530,10 @@ export function EchoAssistantDrawer({
                 title="View recent AI activity audit log"
                 aria-label="Toggle AI audit trail"
                 aria-expanded={auditOpen}
-                className={`min-h-[40px] px-2.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 border transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                className={`echo-liquid-control min-h-[38px] px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   auditOpen
-                    ? 'bg-sky-500/18 border-sky-400/40 text-sky-200'
-                    : 'bg-white/[0.03] border-white/[0.08] text-slate-300 hover:bg-white/[0.08] hover:text-white'
+                    ? 'echo-liquid-control-active'
+                    : 'text-slate-200 hover:text-white'
                 }`}
               >
                 <ClipboardList className="w-3.5 h-3.5 shrink-0" />
@@ -546,7 +546,7 @@ export function EchoAssistantDrawer({
                 onClick={handleResetChat}
                 title="New conversation"
                 aria-label="Start new conversation"
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.08] border border-transparent hover:border-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                className="echo-liquid-control min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-300 hover:text-white cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -555,7 +555,7 @@ export function EchoAssistantDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close ECHO AI"
-              className="min-h-[42px] min-w-[42px] -mr-1 flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.08] border border-transparent hover:border-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              className="echo-liquid-control min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-300 hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -594,7 +594,7 @@ export function EchoAssistantDrawer({
                 {auditLogs.slice(0, 12).map((entry) => (
                   <div
                     key={entry.id}
-                    className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08] text-[11px] space-y-0.5"
+                    className="echo-liquid-ai-card p-2.5 rounded-xl text-[11px] space-y-0.5"
                   >
                     <div className="flex items-center justify-between gap-2 font-medium text-slate-100">
                       <span>
@@ -682,21 +682,17 @@ export function EchoAssistantDrawer({
                           type="button"
                           disabled={sending}
                           onClick={() => void submitPrompt(q, true)}
-                          className={`group w-full min-h-[56px] text-left p-3.5 rounded-2xl border transition-all duration-200 flex items-start gap-2.5 cursor-pointer disabled:opacity-55 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                          className={`echo-liquid-ai-card group w-full min-h-[58px] text-left p-3.5 rounded-2xl flex items-start gap-2.5 cursor-pointer disabled:opacity-55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                             spanFull ? 'sm:col-span-2' : ''
-                          } ${
-                            isSelected
-                              ? 'bg-sky-500/15 border-sky-400/55 shadow-[0_0_20px_-8px_rgba(56,189,248,0.45)]'
-                              : 'bg-white/[0.03] hover:bg-white/[0.065] border-white/[0.08] hover:border-sky-400/35 hover:-translate-y-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]'
-                          }`}
+                          } ${isSelected ? 'echo-liquid-ai-card-active' : ''}`}
                         >
-                          <span className="mt-0.5 text-sky-400/90 group-hover:text-sky-300 transition-colors shrink-0">
+                          <span className="relative z-10 mt-0.5 text-sky-300 group-hover:text-sky-200 transition-colors shrink-0">
                             {getPromptIcon(q)}
                           </span>
-                          <span className="text-[12.5px] leading-snug text-slate-200 group-hover:text-white flex-1 min-w-0">
+                          <span className="relative z-10 text-[12.5px] leading-snug text-slate-200 group-hover:text-white flex-1 min-w-0">
                             {q}
                           </span>
-                          <ArrowUpRight className="w-3.5 h-3.5 mt-0.5 text-slate-500 group-hover:text-sky-300 opacity-0 group-hover:opacity-100 transition-all shrink-0" />
+                          <ArrowUpRight className="relative z-10 w-3.5 h-3.5 mt-0.5 text-sky-300/60 group-hover:text-sky-200 opacity-0 group-hover:opacity-100 transition-all shrink-0" />
                         </button>
                       );
                     })}
@@ -717,8 +713,12 @@ export function EchoAssistantDrawer({
                   className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
                 >
                   {isUser ? (
-                    <div className="max-w-[88%] rounded-2xl rounded-tr-md px-4 py-2.5 bg-gradient-to-br from-blue-600/90 to-[#0f295c] border border-sky-300/25 text-white text-[13.5px] leading-relaxed shadow-[0_8px_24px_-12px_rgba(37,99,235,0.6),inset_0_1px_0_rgba(255,255,255,0.22)]">
-                      <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                    <div className="relative overflow-hidden max-w-[88%] rounded-2xl rounded-tr-md px-4 py-2.5 bg-gradient-to-br from-sky-500/45 via-blue-600/70 to-[#0f295c]/92 backdrop-blur-md border border-sky-300/35 text-white text-[13.5px] leading-relaxed shadow-[0_10px_28px_-12px_rgba(14,165,233,0.58),inset_0_1.5px_1px_rgba(224,242,254,0.34),inset_0_-2px_8px_rgba(56,189,248,0.2)]">
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-3 top-[1px] h-[44%] rounded-full bg-gradient-to-b from-white/22 to-transparent"
+                      />
+                      <p className="relative z-10 whitespace-pre-wrap break-words">{msg.text}</p>
                     </div>
                   ) : (
                     <div className="w-full space-y-2">
@@ -818,7 +818,7 @@ export function EchoAssistantDrawer({
           onSubmit={handleFormSubmit}
           className="relative z-10 px-4 sm:px-5 pt-2.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] bg-[#050c1b]/82 backdrop-blur-xl border-t border-white/[0.07] shrink-0 space-y-2"
         >
-          <div className="flex items-end gap-2 p-1.5 pl-3.5 rounded-2xl bg-white/[0.04] border border-white/[0.11] transition-all duration-200 focus-within:border-sky-400/55 focus-within:bg-white/[0.055] focus-within:shadow-[0_0_0_3px_rgba(56,189,248,0.12),0_10px_28px_-12px_rgba(14,165,233,0.45)]">
+          <div className="echo-liquid-composer flex items-end gap-2 p-1.5 pl-4 rounded-2xl">
             <textarea
               ref={inputRef}
               rows={2}
@@ -838,18 +838,22 @@ export function EchoAssistantDrawer({
                   : 'Ask how ECHO works or paste a draft issue report...'
               }
               maxLength={2500}
-              className="flex-1 min-w-0 resize-none py-1.5 text-[13.5px] leading-relaxed bg-transparent text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
+              className="flex-1 min-w-0 resize-none py-1.5 text-[13.5px] leading-relaxed bg-transparent text-white placeholder:text-slate-400/80 focus:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={sending || !input.trim()}
               aria-label="Send message to ECHO AI"
-              className="min-h-[44px] min-w-[44px] rounded-xl bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 disabled:border-white/[0.06] disabled:shadow-none text-slate-950 border border-sky-200/45 shadow-[0_6px_18px_-6px_rgba(56,189,248,0.6),inset_0_1px_0_rgba(255,255,255,0.55)] flex items-center justify-center shrink-0 transition-all duration-150 active:scale-[0.94] cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              className="relative overflow-hidden min-h-[44px] min-w-[44px] rounded-xl bg-gradient-to-b from-sky-300 via-sky-400 to-blue-600 hover:from-sky-200 hover:via-sky-300 hover:to-blue-500 disabled:from-slate-800/80 disabled:via-slate-800/80 disabled:to-slate-900/80 disabled:text-slate-500 disabled:border-white/[0.08] disabled:shadow-none text-slate-950 border border-sky-100/60 shadow-[0_8px_22px_-6px_rgba(56,189,248,0.65),inset_0_1.5px_2px_rgba(255,255,255,0.72),inset_0_-2px_6px_rgba(2,132,199,0.35)] flex items-center justify-center shrink-0 transition-all duration-150 hover:scale-[1.03] active:scale-[0.94] cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-1.5 top-[1px] h-[44%] rounded-full bg-gradient-to-b from-white/55 to-transparent"
+              />
               {sending ? (
-                <Loader2 className="w-4 h-4 animate-spin text-sky-300" />
+                <Loader2 className="relative z-10 w-4 h-4 animate-spin text-sky-300" />
               ) : (
-                <Send className="w-4 h-4" />
+                <Send className="relative z-10 w-4 h-4" />
               )}
             </button>
           </div>
