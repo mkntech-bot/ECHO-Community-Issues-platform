@@ -52,7 +52,7 @@
   position: relative;
   z-index: 1;
   overflow: hidden;
-  background-color: #dce7f3;
+  background-color: transparent;
 }
 
 html.dark .echo-map-container {
@@ -1081,6 +1081,231 @@ html.dark .echo-liquid-field:focus {
     inset 0 -2.5px 10px rgba(56, 189, 248, 0.26);
 }
 
+/* Map Search Bar — Liquid Tap, Focus & Typing Water Animations (scoped strictly to .echo-search-liquid) */
+@keyframes echo-search-tap-bounce {
+  0% {
+    transform: scale(1, 1);
+  }
+  28% {
+    transform: scale(1.018, 0.945);
+  }
+  58% {
+    transform: scale(0.994, 1.022);
+  }
+  82% {
+    transform: scale(1.004, 0.995);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes echo-search-ripple-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.92;
+  }
+  55% {
+    opacity: 0.48;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes echo-search-sheen-sweep {
+  0% {
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.9;
+  }
+  82% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes echo-search-caustic-breathe {
+  0%,
+  100% {
+    opacity: 0.38;
+    transform: scaleX(0.88);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scaleX(1.04);
+  }
+}
+
+@keyframes echo-search-type-wave {
+  0% {
+    transform: translate3d(-65%, 0, 0) scaleX(0.75);
+    opacity: 0;
+  }
+  24% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(175%, 0, 0) scaleX(1.1);
+    opacity: 0;
+  }
+}
+
+.echo-search-liquid {
+  will-change: transform;
+  transform-origin: center;
+}
+
+.echo-search-liquid.echo-search-tapping {
+  animation: echo-search-tap-bounce 480ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.echo-search-liquid > .echo-search-liquid-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+.echo-search-liquid-ripple {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.08) 0%,
+    rgba(59, 130, 246, 0.24) 46%,
+    rgba(125, 211, 252, 0.56) 66%,
+    rgba(255, 255, 255, 0.78) 76%,
+    transparent 86%
+  );
+  animation: echo-search-ripple-expand 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+html.dark .echo-search-liquid-ripple {
+  background: radial-gradient(
+    circle,
+    rgba(56, 189, 248, 0.06) 0%,
+    rgba(56, 189, 248, 0.22) 44%,
+    rgba(125, 211, 252, 0.52) 66%,
+    rgba(224, 242, 254, 0.8) 76%,
+    transparent 86%
+  );
+}
+
+.echo-search-liquid-sheen {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 46%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(186, 230, 253, 0.26) 30%,
+    rgba(255, 255, 255, 0.68) 52%,
+    rgba(125, 211, 252, 0.24) 72%,
+    transparent 100%
+  );
+  animation: echo-search-sheen-sweep 760ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+html.dark .echo-search-liquid-sheen {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(56, 189, 248, 0.16) 28%,
+    rgba(224, 242, 254, 0.44) 50%,
+    rgba(56, 189, 248, 0.18) 72%,
+    transparent 100%
+  );
+}
+
+.echo-search-liquid-caustic {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 16px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    65% 100% at 50% 100%,
+    rgba(59, 130, 246, 0.3) 0%,
+    rgba(56, 189, 248, 0.14) 55%,
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity 280ms ease;
+  will-change: transform, opacity;
+}
+
+html.dark .echo-search-liquid-caustic {
+  background: radial-gradient(
+    65% 100% at 50% 100%,
+    rgba(56, 189, 248, 0.44) 0%,
+    rgba(125, 211, 252, 0.18) 58%,
+    transparent 100%
+  );
+}
+
+.echo-search-liquid:focus-within .echo-search-liquid-caustic {
+  opacity: 0.65;
+  animation: echo-search-caustic-breathe 3.2s ease-in-out infinite;
+}
+
+.echo-search-liquid-wave {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 58%;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(59, 130, 246, 0.45) 35%,
+    rgba(56, 189, 248, 0.85) 55%,
+    rgba(255, 255, 255, 0.72) 66%,
+    transparent 100%
+  );
+  filter: blur(0.4px);
+  animation: echo-search-type-wave 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+html.dark .echo-search-liquid-wave {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(14, 165, 233, 0.42) 32%,
+    rgba(125, 211, 252, 0.92) 55%,
+    rgba(224, 242, 254, 0.86) 68%,
+    transparent 100%
+  );
+}
+
+.echo-search-liquid-icon {
+  transition: transform 260ms cubic-bezier(0.22, 1.4, 0.36, 1), color 220ms ease;
+}
+
+.echo-search-liquid:focus-within .echo-search-liquid-icon {
+  transform: scale(1.12);
+}
+
 /* Liquid-Glass Interactive Secondary Controls (Buttons, Selects, Dropdown triggers) */
 .echo-liquid-control {
   background: linear-gradient(
@@ -1403,5 +1628,247 @@ html.dark .echo-liquid-segment-active {
   .echo-map-container .maplibregl-ctrl-group button:active {
     transform: none;
   }
+  .echo-search-liquid,
+  .echo-search-liquid.echo-search-tapping,
+  .echo-search-liquid-ripple,
+  .echo-search-liquid-sheen,
+  .echo-search-liquid-caustic,
+  .echo-search-liquid:focus-within .echo-search-liquid-caustic,
+  .echo-search-liquid-wave,
+  .echo-search-liquid-icon {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .echo-search-liquid-ripple,
+  .echo-search-liquid-sheen,
+  .echo-search-liquid-wave {
+    opacity: 0 !important;
+  }
 }
 
+/* Auth Onboarding Modal — Liquid Glass & Orbital Earth Showcase */
+@keyframes echo-auth-modal-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes echo-auth-earth-drift {
+  0%,
+  100% {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.09) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+@keyframes echo-auth-orb-sweep {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.echo-auth-glass-modal {
+  position: relative;
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(241, 247, 255, 0.88) 58%,
+    rgba(232, 242, 255, 0.92) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  box-shadow:
+    0 32px 80px -24px rgba(15, 41, 92, 0.42),
+    0 8px 28px -10px rgba(37, 99, 235, 0.2),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.96),
+    inset 0 -2px 14px rgba(59, 130, 246, 0.1);
+  animation: echo-auth-modal-enter 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html.dark .echo-auth-glass-modal {
+  background: linear-gradient(
+    155deg,
+    rgba(13, 30, 62, 0.88) 0%,
+    rgba(7, 18, 40, 0.92) 60%,
+    rgba(5, 13, 30, 0.95) 100%
+  );
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  box-shadow:
+    0 36px 90px -20px rgba(2, 6, 23, 0.9),
+    0 0 0 1px rgba(56, 189, 248, 0.08),
+    inset 0 1.5px 2px rgba(224, 242, 254, 0.2),
+    inset 0 -3px 18px rgba(56, 189, 248, 0.12);
+}
+
+.echo-auth-earth-img {
+  animation: echo-auth-earth-drift 28s ease-in-out infinite;
+  will-change: transform;
+}
+
+.echo-auth-orbit-ring {
+  animation: echo-auth-orb-sweep 42s linear infinite;
+  will-change: transform;
+}
+
+.echo-auth-input {
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition:
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 180ms ease;
+}
+
+.echo-auth-input:hover {
+  border-color: rgba(59, 130, 246, 0.5);
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.echo-auth-input:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(37, 99, 235, 0.72);
+  box-shadow:
+    0 0 0 3px rgba(59, 130, 246, 0.16),
+    inset 0 1px 2px rgba(255, 255, 255, 0.9);
+}
+
+html.dark .echo-auth-input {
+  background: rgba(15, 34, 68, 0.62);
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.45);
+}
+
+html.dark .echo-auth-input:hover {
+  border-color: rgba(125, 211, 252, 0.42);
+  background: rgba(19, 42, 82, 0.78);
+}
+
+html.dark .echo-auth-input:focus {
+  background: rgba(20, 46, 88, 0.88);
+  border-color: rgba(56, 189, 248, 0.75);
+  box-shadow:
+    0 0 0 3px rgba(56, 189, 248, 0.18),
+    inset 0 1px 2px rgba(224, 242, 254, 0.14);
+}
+
+.echo-auth-segment-track {
+  background: rgba(226, 232, 240, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+html.dark .echo-auth-segment-track {
+  background: rgba(8, 20, 44, 0.72);
+  border: 1px solid rgba(125, 211, 252, 0.16);
+  box-shadow: inset 0 1px 3px rgba(2, 6, 23, 0.55);
+}
+
+.echo-auth-segment-thumb {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(239, 246, 255, 0.92) 100%);
+  box-shadow:
+    0 4px 12px -4px rgba(15, 41, 92, 0.22),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
+  transition: transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+html.dark .echo-auth-segment-thumb {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.28) 0%, rgba(14, 165, 233, 0.18) 100%);
+  border: 1px solid rgba(125, 211, 252, 0.38);
+  box-shadow:
+    0 4px 14px -4px rgba(14, 165, 233, 0.42),
+    inset 0 1px 1px rgba(224, 242, 254, 0.3);
+}
+
+@keyframes echo-auth-panel-from-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes echo-auth-panel-from-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(12px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.echo-auth-panel-signin {
+  animation: echo-auth-panel-from-left 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.echo-auth-panel-register {
+  animation: echo-auth-panel-from-right 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .echo-auth-glass-modal,
+  .echo-auth-earth-img,
+  .echo-auth-orbit-ring,
+  .echo-auth-panel-signin,
+  .echo-auth-panel-register {
+    animation: none !important;
+    transform: none !important;
+  }
+  .echo-auth-segment-thumb,
+  .echo-auth-input {
+    transition: none !important;
+  }
+}
+
+.echo-auth-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+
+.echo-auth-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.echo-auth-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 8px;
+}
+
+.echo-auth-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.32);
+  border-radius: 9999px;
+}
+
+.echo-auth-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(37, 99, 235, 0.48);
+}
+
+html.dark .echo-auth-scroll {
+  scrollbar-color: rgba(125, 211, 252, 0.28) transparent;
+}
+
+html.dark .echo-auth-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(125, 211, 252, 0.26);
+}
+
+html.dark .echo-auth-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(56, 189, 248, 0.5);
+}

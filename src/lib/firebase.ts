@@ -4,6 +4,7 @@ import {
   GoogleAuthProvider,
   onIdTokenChanged,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -35,6 +36,7 @@ googleProvider.setCustomParameters({prompt: 'select_account'});
 export {
   onIdTokenChanged,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithPopup,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,

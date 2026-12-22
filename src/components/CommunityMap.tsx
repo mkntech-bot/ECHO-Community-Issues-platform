@@ -42,6 +42,7 @@ import {
 } from '../lib/echoLogic';
 import {INTERNATIONAL_LOCATIONS} from '../lib/locations';
 import {NavyGlobeStars} from './NavyGlobeStars';
+import {DaylightGlobeSky} from './DaylightGlobeSky';
 import {LiquidWaterButton} from './LiquidWaterButton';
 
 interface CommunityMapProps {
@@ -96,8 +97,8 @@ function buildSkySpec(isDark: boolean): SkySpecification {
         'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.92, 5, 0.65, 8, 0],
       }
     : {
-        'sky-color': '#dce7f3',
-        'horizon-color': '#60a5fa',
+        'sky-color': 'rgba(220, 231, 243, 0)',
+        'horizon-color': 'rgba(96, 165, 250, 0.72)',
         'sky-horizon-blend': 0.5,
         'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.85, 5, 0.6, 8, 0],
       };
@@ -901,6 +902,40 @@ export function CommunityMap({
   const [searching, setSearching] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
 
+  // Scoped liquid tap/focus/type feedback for the map search bar
+  const searchFormRef = useRef<HTMLFormElement | null>(null);
+  const searchRippleIdRef = useRef(0);
+  const [searchRipples, setSearchRipples] = useState<Array<{id: number; x: number; y: number}>>([]);
+  const [searchSheenTick, setSearchSheenTick] = useState(0);
+  const [searchWaveTick, setSearchWaveTick] = useState(0);
+
+  const triggerSearchBounce = () => {
+    const form = searchFormRef.current;
+    if (!form || prefersReducedMotion()) return;
+    form.classList.remove('echo-search-tapping');
+    // Force reflow so rapid consecutive taps smoothly restart the elastic water bounce
+    void form.offsetWidth;
+    form.classList.add('echo-search-tapping');
+  };
+
+  const handleSearchPointerDown = (e: React.PointerEvent<HTMLFormElement>) => {
+    if (prefersReducedMotion()) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const id = ++searchRippleIdRef.current;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    setSearchRipples((prev) => [...prev.slice(-2), {id, x, y}]);
+    triggerSearchBounce();
+  };
+
+  const handleSearchFocus = (e: React.FocusEvent<HTMLFormElement>) => {
+    if (prefersReducedMotion()) return;
+    // Trigger sheen only when entering the search bar from outside
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setSearchSheenTick((t) => t + 1);
+    }
+  };
+
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unresolved' | 'resolved'>('all');
   const [tierFilter, setTierFilter] = useState<string>('all');
@@ -1533,8 +1568,12 @@ export function CommunityMap({
   };
 
   return (
-    <div className="relative w-full h-full bg-[#dce7f3] dark:bg-[#030712] overflow-hidden">
-      {theme === 'dark' && <NavyGlobeStars mapRef={mapRef} mapReady={mapReady} />}
+    <div className="relative w-full h-full bg-[#e6f0fb] dark:bg-[#030712] overflow-hidden">
+      {theme === 'dark' ? (
+        <NavyGlobeStars mapRef={mapRef} mapReady={mapReady} />
+      ) : (
+        <DaylightGlobeSky mapRef={mapRef} mapReady={mapReady} />
+      )}
       <div ref={containerRef} className="echo-map-container" />
 
       {!mapReady && !mapError && (
@@ -1576,17 +1615,59 @@ export function CommunityMap({
       <div className="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-[400] flex flex-col gap-2 pointer-events-none max-w-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2 pointer-events-auto">
           <form
+            ref={searchFormRef}
             data-tour-id="tour-map-search"
             onSubmit={handlePlaceSearch}
+            onPointerDown={handleSearchPointerDown}
+            onFocus={handleSearchFocus}
+            onAnimationEnd={(e) => {
+              if (e.target === e.currentTarget) {
+                e.currentTarget.classList.remove('echo-search-tapping');
+              }
+            }}
             role="search"
             aria-label="Search locations on map"
-            className="echo-liquid-field w-full sm:flex-1 min-w-0 h-11 flex items-center rounded-full overflow-hidden"
+            className="echo-liquid-field echo-search-liquid w-full sm:flex-1 min-w-0 h-11 flex items-center rounded-full overflow-hidden"
           >
-            <Search className="w-4 h-4 text-blue-600/80 dark:text-sky-300/90 ml-4 shrink-0" />
+            {/* Decorative liquid-water FX layer (clipped inside rounded pill, behind text & buttons) */}
+            <div aria-hidden="true" className="echo-search-liquid-layer">
+              <span className="echo-search-liquid-caustic" />
+              {searchSheenTick > 0 && (
+                <span
+                  key={`sheen-${searchSheenTick}`}
+                  className="echo-search-liquid-sheen"
+                  onAnimationEnd={() => setSearchSheenTick(0)}
+                />
+              )}
+              {searchWaveTick > 0 && (
+                <span
+                  key={`wave-${searchWaveTick}`}
+                  className="echo-search-liquid-wave"
+                  onAnimationEnd={() => setSearchWaveTick(0)}
+                />
+              )}
+              {searchRipples.map((r) => (
+                <span
+                  key={r.id}
+                  style={{left: `${r.x}px`, top: `${r.y}px`}}
+                  className="echo-search-liquid-ripple"
+                  onAnimationEnd={() =>
+                    setSearchRipples((prev) => prev.filter((item) => item.id !== r.id))
+                  }
+                />
+              ))}
+            </div>
+
+            <Search className="echo-search-liquid-icon w-4 h-4 text-blue-600/80 dark:text-sky-300/90 ml-4 shrink-0" />
             <input
               type="text"
               value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
+              onChange={(e) => {
+                setSearchText(e.target.value);
+                if (!prefersReducedMotion()) {
+                  setSearchWaveTick((t) => t + 1);
+                }
+              }}
               placeholder="Search any city, community, or street..."
               aria-label="Search any city, community, or street"
               className="w-full min-w-0 px-2.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 bg-transparent focus:outline-none"
@@ -1656,7 +1737,11 @@ export function CommunityMap({
               aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark navy theme'}
               className="echo-liquid-control h-11 px-3.5 text-slate-700 dark:text-slate-100 rounded-full hover:text-blue-700 dark:hover:text-sky-300 flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-sky-400" /> : <Moon className="w-3.5 h-3.5 text-blue-700" />}
+              {theme === 'dark' ? (
+                <Sun className="w-3.5 h-3.5 text-sky-400" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-blue-700" />
+              )}
               <span>{theme === 'dark' ? 'Light' : 'Navy'}</span>
             </button>
           </div>
