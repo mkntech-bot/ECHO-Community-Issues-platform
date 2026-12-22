@@ -536,6 +536,20 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "ciphertext", "iv", "authTag", "keyVersion", "updatedAt"]
+    },
+    "RegionalRecipientDirectory": {
+      "title": "RegionalRecipientDirectory",
+      "description": "PII-free regional notification routing index containing only normalized country/region keys and account eligibility flags (no name, email, or phone).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "countryKey": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "regionKey": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "emailVerified": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "countryKey", "regionKey", "emailVerified", "active", "updatedAt"]
     }
   },
   "firestore": {
@@ -622,6 +636,10 @@
     "/mediaUploads/{mediaId}": {
       "schema": { "$ref": "#/entities/MediaUpload" },
       "description": "Immutable uploaded photograph and evidence payloads keyed by cryptographic random ID."
+    },
+    "/regionalRecipients/{uid}": {
+      "schema": { "$ref": "#/entities/RegionalRecipientDirectory" },
+      "description": "PII-free regional routing directory for delivering local community issue notifications to all eligible verified users in the affected region."
     }
   }
 }

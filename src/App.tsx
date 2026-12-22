@@ -30,6 +30,7 @@ import {
   fetchMyAdminRecord,
   fetchUserPrivateContact,
   fetchUserProfile,
+  syncRegionalRecipientIndex,
 } from './lib/echoService';
 import {cleanupLocalPushOnSignOut} from './lib/pushClient';
 import {ErrorBoundary} from './components/ErrorBoundary';
@@ -352,6 +353,9 @@ function EchoWorkspace() {
     if (prof) {
       setAuthModalOpen(false);
       setAuthPromptReason(null);
+
+      // Keep PII-free regional notification index in sync for verified accounts (self-heals existing users)
+      void syncRegionalRecipientIndex(prof, emailVerified);
 
       // Check verified leader directory entry
       const leaderSnap = await getDoc(doc(db, 'verifiedLeaders', targetUid)).catch(() => null);

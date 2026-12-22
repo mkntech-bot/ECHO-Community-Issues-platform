@@ -7,6 +7,7 @@ import {
   FIRESTORE_DATABASE_ID,
   firestoreGetDoc,
   firestoreRunQuery,
+  firestoreRunQueryDocs,
   type AgentCallerContext,
 } from './firebaseAuthAndRest.ts';
 
@@ -27,6 +28,11 @@ const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREB
 const FIRESTORE_COMMIT_URL = `${FIRESTORE_BASE_URL}:commit`;
 
 const MAX_DEVICES_PER_USER = 15;
+const MAX_PUSH_RECIPIENTS_PER_EVENT = 500;
+const PUSH_BATCH_CONCURRENCY = 10;
+const REGIONAL_QUERY_PAGE_SIZE = 200;
+const LEADER_QUERY_PAGE_SIZE = 100;
+const LEADER_QUERY_MAX_SCANNED = 500;
 const DEDUPE_TTL_MS = 10 * 60 * 1000;
 const WEEKLY_DEDUPE_TTL_MS = 6 * 60 * 60 * 1000;
 const sentDedupeMap = new Map<string, number>();
@@ -638,11 +644,11 @@ async function deliverJobToRecipient(params: {
   callerIdToken: string;
   callerUid: string;
   privateKey: string;
-}): Promise<{sent: number; pruned: number}> {
+}): Promise<{sent: number; failed: number; pruned: number; skippedDuplicate: boolean}> {
   const {job, callerIdToken, callerUid, privateKey} = params;
 
   if (shouldSkipDuplicate(`${job.dedupeKey}:${job.recipientUid}`, job.dedupeTtlMs)) {
-    return {sent: 0, pruned: 0};
+    return {sent: 0, failed: 0, pruned: 0, skippedDuplicate: true};
   }
 
   const {envelopeId, devices} = await loadEnvelopeDevices(
@@ -651,7 +657,7 @@ async function deliverJobToRecipient(params: {
     privateKey,
   );
   if (devices.length === 0) {
-    return {sent: 0, pruned: 0};
+    return {sent: 0, failed: 0, pruned: 0, skippedDuplicate: false};
   }
 
   const payload = JSON.stringify({
@@ -665,6 +671,7 @@ async function deliverJobToRecipient(params: {
 
   const permanentlyInvalidIds = new Set<string>();
   let sent = 0;
+  let failed = 0;
 
   await Promise.all(
     devices.map(async (device) => {
@@ -682,12 +689,19 @@ async function deliverJobToRecipient(params: {
         );
         sent += 1;
       } catch (err) {
+        failed += 1;
         const statusCode =
           typeof err === 'object' && err !== null && 'statusCode' in err
             ? Number((err as {statusCode?: unknown}).statusCode)
             : 0;
         if (statusCode === 404 || statusCode === 410) {
           permanentlyInvalidIds.add(device.id);
+        } else {
+          console.warn('[push] delivery failed', {
+            type: job.type,
+            issueId: job.issueId || null,
+            statusCode: statusCode || 'network_error',
+          });
         }
       }
     }),
@@ -703,10 +717,20 @@ async function deliverJobToRecipient(params: {
         writes.push({delete: userSubDocPath(job.recipientUid, deadId)});
       }
     }
-    await commitWrites(callerIdToken, writes).catch(() => undefined);
+    await commitWrites(callerIdToken, writes).catch(() => {
+      console.warn('[push] failed to prune expired push subscriptions', {
+        type: job.type,
+        prunedCount: permanentlyInvalidIds.size,
+      });
+    });
   }
 
-  return {sent, pruned: permanentlyInvalidIds.size};
+  return {
+    sent,
+    failed,
+    pruned: permanentlyInvalidIds.size,
+    skippedDuplicate: false,
+  };
 }
 
 export async function sendTestPushToCaller(caller: AgentCallerContext): Promise<{
@@ -747,6 +771,7 @@ interface IssueRecord {
   id: string;
   reporterUid: string;
   title: string;
+  category?: string;
   country: string;
   region: string;
   district: string;
@@ -765,8 +790,20 @@ interface LeaderDirRecord {
   active: boolean;
 }
 
+interface RegionalRecipientRecord {
+  uid: string;
+  countryKey: string;
+  regionKey: string;
+  emailVerified: boolean;
+  active: boolean;
+}
+
 function normalizePlace(v?: string | null): string {
-  return (v || '').trim().toLowerCase();
+  return (v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function sanitizePlaceDisplay(v?: string | null, maxLen = 60): string {
+  return (v || '').trim().replace(/\s+/g, ' ').slice(0, maxLen);
 }
 
 function leaderCoversIssue(leader: LeaderDirRecord, issue: IssueRecord): boolean {
@@ -804,9 +841,111 @@ async function fetchIssueConfirmers(issueId: string, idToken: string): Promise<s
   return docs.map((d) => d.uid).filter((u): u is string => typeof u === 'string' && u.length > 0);
 }
 
+async function fetchEligibleRegionalRecipients(
+  countryKey: string,
+  regionKey: string,
+  idToken: string,
+): Promise<RegionalRecipientRecord[]> {
+  if (!countryKey || !regionKey) return [];
+  const results: RegionalRecipientRecord[] = [];
+  let lastDocName: string | null = null;
+
+  while (results.length < MAX_PUSH_RECIPIENTS_PER_EVENT) {
+    const pageLimit = Math.min(
+      REGIONAL_QUERY_PAGE_SIZE,
+      MAX_PUSH_RECIPIENTS_PER_EVENT - results.length,
+    );
+    const structuredQuery: Record<string, unknown> = {
+      from: [{collectionId: 'regionalRecipients'}],
+      where: {
+        compositeFilter: {
+          op: 'AND',
+          filters: [
+            {
+              fieldFilter: {
+                field: {fieldPath: 'countryKey'},
+                op: 'EQUAL',
+                value: {stringValue: countryKey},
+              },
+            },
+            {
+              fieldFilter: {
+                field: {fieldPath: 'regionKey'},
+                op: 'EQUAL',
+                value: {stringValue: regionKey},
+              },
+            },
+            {
+              fieldFilter: {
+                field: {fieldPath: 'active'},
+                op: 'EQUAL',
+                value: {booleanValue: true},
+              },
+            },
+            {
+              fieldFilter: {
+                field: {fieldPath: 'emailVerified'},
+                op: 'EQUAL',
+                value: {booleanValue: true},
+              },
+            },
+          ],
+        },
+      },
+      orderBy: [{field: {fieldPath: '__name__'}, direction: 'ASCENDING'}],
+      limit: pageLimit,
+    };
+
+    if (lastDocName) {
+      structuredQuery.startAt = {
+        values: [{referenceValue: lastDocName}],
+        before: false,
+      };
+    }
+
+    const page = await firestoreRunQueryDocs<RegionalRecipientRecord>(
+      structuredQuery,
+      idToken,
+    ).catch((err) => {
+      console.warn('[push] failed to query regionalRecipients page', {
+        countryKey,
+        regionKey,
+        error: err instanceof Error ? err.message.slice(0, 120) : 'query_error',
+      });
+      return null;
+    });
+
+    if (!page || page.length === 0) break;
+    for (const row of page) {
+      if (row.data && typeof row.data.uid === 'string') {
+        results.push(row.data);
+      }
+    }
+    if (page.length < pageLimit) break;
+    lastDocName = page[page.length - 1].name;
+  }
+
+  if (results.length >= MAX_PUSH_RECIPIENTS_PER_EVENT) {
+    console.warn('[push] regionalRecipients query reached dispatch ceiling', {
+      countryKey,
+      regionKey,
+      ceiling: MAX_PUSH_RECIPIENTS_PER_EVENT,
+    });
+  }
+
+  return results;
+}
+
 async function fetchActiveLeaders(idToken: string): Promise<LeaderDirRecord[]> {
-  return firestoreRunQuery<LeaderDirRecord>(
-    {
+  const results: LeaderDirRecord[] = [];
+  let lastDocName: string | null = null;
+
+  while (results.length < LEADER_QUERY_MAX_SCANNED) {
+    const pageLimit = Math.min(
+      LEADER_QUERY_PAGE_SIZE,
+      LEADER_QUERY_MAX_SCANNED - results.length,
+    );
+    const structuredQuery: Record<string, unknown> = {
       from: [{collectionId: 'verifiedLeaders'}],
       where: {
         fieldFilter: {
@@ -815,10 +954,36 @@ async function fetchActiveLeaders(idToken: string): Promise<LeaderDirRecord[]> {
           value: {booleanValue: true},
         },
       },
-      limit: 50,
-    },
-    idToken,
-  ).catch(() => []);
+      orderBy: [{field: {fieldPath: '__name__'}, direction: 'ASCENDING'}],
+      limit: pageLimit,
+    };
+    if (lastDocName) {
+      structuredQuery.startAt = {
+        values: [{referenceValue: lastDocName}],
+        before: false,
+      };
+    }
+
+    const page = await firestoreRunQueryDocs<LeaderDirRecord>(
+      structuredQuery,
+      idToken,
+    ).catch((err) => {
+      console.warn('[push] failed to query verifiedLeaders page', {
+        error: err instanceof Error ? err.message.slice(0, 120) : 'query_error',
+      });
+      return null;
+    });
+    if (!page || page.length === 0) break;
+    for (const row of page) {
+      if (row.data && typeof row.data.uid === 'string') {
+        results.push(row.data);
+      }
+    }
+    if (page.length < pageLimit) break;
+    lastDocName = page[page.length - 1].name;
+  }
+
+  return results;
 }
 
 function isSafeId(val: unknown): val is string {
@@ -1044,25 +1209,78 @@ export async function dispatchVerifiedPushEvent(params: {
   } else if (input.event === 'issue_local' && isSafeId(input.issueId)) {
     const issue = await firestoreGetDoc<IssueRecord>(`issues/${input.issueId}`, idToken);
     if (issue && issue.reporterUid === callerUid && !issue.hiddenByModeration) {
-      const leaders = await fetchActiveLeaders(idToken);
-      for (const leader of leaders) {
+      const countryKey = normalizePlace(issue.country);
+      const regionKey = normalizePlace(issue.region);
+      const [regionalUsers, leaders] = await Promise.all([
+        fetchEligibleRegionalRecipients(countryKey, regionKey, idToken),
+        fetchActiveLeaders(idToken),
+      ]);
+
+      const locationLabel =
+        sanitizePlaceDisplay(issue.community, 48) ||
+        sanitizePlaceDisplay(issue.region, 48) ||
+        'your area';
+      const categoryLabel = sanitizePlaceDisplay(issue.category, 40) || 'Community issue';
+      const pushTitle = `ECHO — New issue in ${locationLabel}`;
+      const pushBody = `${categoryLabel}: ${sanitizeBriefTitle(issue.title)}`;
+      const pushUrl = `/?issueId=${encodeURIComponent(issue.id)}`;
+
+      const eligibleRegionalUids = new Set<string>();
+      for (const user of regionalUsers) {
         if (
-          leader.uid !== callerUid &&
-          leader.tier !== 'national' &&
-          leaderCoversIssue(leader, issue)
+          !user.uid ||
+          user.uid === callerUid ||
+          user.uid === issue.reporterUid ||
+          user.active !== true ||
+          user.emailVerified !== true ||
+          normalizePlace(user.countryKey) !== countryKey ||
+          normalizePlace(user.regionKey) !== regionKey
         ) {
+          continue;
+        }
+        eligibleRegionalUids.add(user.uid);
+        addJob({
+          recipientUid: user.uid,
+          dedupeKey: `loc_${issue.id}_${user.uid}`,
+          title: pushTitle,
+          body: pushBody,
+          url: pushUrl,
+          tag: `echo-issue-${issue.id}`,
+          issueId: issue.id,
+          type: 'issue_local',
+        });
+      }
+
+      const coveringLeaders = leaders.filter(
+        (leader) =>
+          leader.uid !== callerUid &&
+          leader.uid !== issue.reporterUid &&
+          leader.tier !== 'national' &&
+          !eligibleRegionalUids.has(leader.uid) &&
+          leaderCoversIssue(leader, issue),
+      );
+
+      await Promise.all(
+        coveringLeaders.map(async (leader) => {
+          const idx = await firestoreGetDoc<RegionalRecipientRecord>(
+            `regionalRecipients/${leader.uid}`,
+            idToken,
+          ).catch(() => null);
+          if (idx && (idx.active !== true || idx.emailVerified !== true)) {
+            return;
+          }
           addJob({
             recipientUid: leader.uid,
             dedupeKey: `loc_${issue.id}_${leader.uid}`,
-            title: 'ECHO — Local Area Alert',
-            body: 'A new community issue was reported in an area you serve. Open ECHO to review it.',
-            url: `/?issueId=${encodeURIComponent(issue.id)}`,
+            title: pushTitle,
+            body: pushBody,
+            url: pushUrl,
             tag: `echo-issue-${issue.id}`,
             issueId: issue.id,
             type: 'issue_local',
           });
-        }
-      }
+        }),
+      );
     }
   } else if (input.event === 'weekly_check' && isSafeId(input.issueId)) {
     const issue = await firestoreGetDoc<IssueRecord>(`issues/${input.issueId}`, idToken);
@@ -1194,15 +1412,58 @@ export async function dispatchVerifiedPushEvent(params: {
     return {dispatched: 0};
   }
 
+  const jobsToProcess = jobs.slice(0, MAX_PUSH_RECIPIENTS_PER_EVENT);
+  if (jobs.length > MAX_PUSH_RECIPIENTS_PER_EVENT) {
+    console.warn('[push] dispatch job list capped', {
+      event: input.event,
+      issueId: input.issueId || null,
+      totalJobs: jobs.length,
+      cappedTo: MAX_PUSH_RECIPIENTS_PER_EVENT,
+    });
+  }
+
   let totalSent = 0;
-  for (const job of jobs.slice(0, 30)) {
-    const result = await deliverJobToRecipient({
-      job,
-      callerIdToken: idToken,
-      callerUid,
-      privateKey: cfg.privateKey,
-    }).catch(() => ({sent: 0, pruned: 0}));
-    totalSent += result.sent;
+  let totalFailed = 0;
+  let totalPruned = 0;
+  let totalSkipped = 0;
+
+  for (let i = 0; i < jobsToProcess.length; i += PUSH_BATCH_CONCURRENCY) {
+    const batch = jobsToProcess.slice(i, i + PUSH_BATCH_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map((job) =>
+        deliverJobToRecipient({
+          job,
+          callerIdToken: idToken,
+          callerUid,
+          privateKey: cfg.privateKey,
+        }).catch(() => {
+          console.warn('[push] unexpected delivery error', {
+            type: job.type,
+            issueId: job.issueId || null,
+          });
+          return {sent: 0, failed: 1, pruned: 0, skippedDuplicate: false};
+        }),
+      ),
+    );
+    for (const result of results) {
+      totalSent += result.sent;
+      totalFailed += result.failed;
+      totalPruned += result.pruned;
+      if (result.skippedDuplicate) totalSkipped += 1;
+    }
+  }
+
+  if (input.event === 'issue_local' || totalFailed > 0 || totalPruned > 0) {
+    console.info('[push] dispatch summary', {
+      event: input.event,
+      issueId: input.issueId || null,
+      eligibleCount: jobs.length,
+      processedCount: jobsToProcess.length,
+      sent: totalSent,
+      failed: totalFailed,
+      pruned: totalPruned,
+      skippedDuplicate: totalSkipped,
+    });
   }
 
   return {dispatched: totalSent};

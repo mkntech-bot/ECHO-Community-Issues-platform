@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  documentId,
   getDoc,
   getDocs,
   increment,
@@ -8,12 +9,17 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  startAfter,
   Timestamp,
   where,
   writeBatch,
   setDoc,
   updateDoc,
   deleteDoc,
+  type DocumentData,
+  type Query,
+  type QueryDocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import {db, handleFirestoreError, OperationType} from './firebase';
 import {
@@ -34,11 +40,19 @@ import {
   type LeaderApplication,
   LIMITS,
   type ModerationReport,
+  type RegionalRecipientDirectory,
   type UserPrivateContact,
   type UserProfile,
   type VerifiedLeaderDirectory,
 } from './echoTypes';
-import {doesLeaderCoverIssue, getNextEscalationTier, timestampToMs} from './echoLogic';
+import {
+  doesLeaderCoverIssue,
+  getNextEscalationTier,
+  normalizePlaceKey,
+  normalizePlaceText,
+  selectEligibleLocalIssueRecipients,
+  timestampToMs,
+} from './echoLogic';
 import {dispatchPushEvent} from './pushClient';
 
 function makeId(prefix: string): string {
@@ -72,6 +86,73 @@ export async function fetchUserPrivateContact(uid: string): Promise<UserPrivateC
   }
 }
 
+export async function syncRegionalRecipientIndex(
+  profile: UserProfile,
+  emailVerified: boolean,
+): Promise<void> {
+  if (!emailVerified || !profile.uid) return;
+  const cleanCountry = clampStr(normalizePlaceText(profile.country), LIMITS.MAX_COUNTRY_LEN);
+  const cleanRegion = clampStr(normalizePlaceText(profile.region), LIMITS.MAX_REGION_LEN);
+  const countryKey = normalizePlaceKey(cleanCountry);
+  const regionKey = normalizePlaceKey(cleanRegion);
+  if (!countryKey || !regionKey) return;
+
+  const expectedActive = profile.suspended !== true;
+
+  try {
+    const indexRef = doc(db, 'regionalRecipients', profile.uid);
+    const existingSnap = await getDoc(indexRef).catch(() => null);
+    if (existingSnap?.exists()) {
+      const existing = existingSnap.data() as RegionalRecipientDirectory;
+      if (
+        existing.countryKey === countryKey &&
+        existing.regionKey === regionKey &&
+        existing.emailVerified === true &&
+        existing.active === expectedActive
+      ) {
+        return;
+      }
+    }
+
+    const needsProfileWhitespaceFix =
+      profile.country !== cleanCountry || profile.region !== cleanRegion;
+
+    if (needsProfileWhitespaceFix) {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'users', profile.uid), {
+        country: cleanCountry,
+        region: cleanRegion,
+        updatedAt: serverTimestamp(),
+      });
+      batch.set(indexRef, {
+        uid: profile.uid,
+        countryKey,
+        regionKey,
+        emailVerified: true,
+        active: expectedActive,
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } else {
+      await setDoc(indexRef, {
+        uid: profile.uid,
+        countryKey,
+        regionKey,
+        emailVerified: true,
+        active: expectedActive,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    console.warn('[notifications] failed to sync regional recipient index', {
+      code:
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as {code?: unknown}).code)
+          : 'unknown',
+    });
+  }
+}
+
 export async function saveNewUserOnboarding(params: {
   uid: string;
   fullName: string;
@@ -83,16 +164,19 @@ export async function saveNewUserOnboarding(params: {
   preferredLng: number;
   telephone: string;
   avatarUrl?: string | null;
+  emailVerified?: boolean;
 }): Promise<void> {
   const batch = writeBatch(db);
   const profileRef = doc(db, 'users', params.uid);
   const contactRef = doc(db, 'users', params.uid, 'private', 'contact');
+  const cleanCountry = clampStr(normalizePlaceText(params.country), LIMITS.MAX_COUNTRY_LEN);
+  const cleanRegion = clampStr(normalizePlaceText(params.region), LIMITS.MAX_REGION_LEN);
 
   const profilePayload: Record<string, unknown> = {
     uid: params.uid,
     fullName: clampStr(params.fullName, LIMITS.MAX_NAME_LEN),
-    country: clampStr(params.country, LIMITS.MAX_COUNTRY_LEN),
-    region: clampStr(params.region, LIMITS.MAX_REGION_LEN),
+    country: cleanCountry,
+    region: cleanRegion,
     district: clampStr(params.district, LIMITS.MAX_AREA_LEN),
     preferredCommunity: clampStr(params.preferredCommunity, LIMITS.MAX_AREA_LEN),
     preferredLat: params.preferredLat,
@@ -114,10 +198,25 @@ export async function saveNewUserOnboarding(params: {
   batch.set(contactRef, {
     uid: params.uid,
     telephone: clampStr(params.telephone, LIMITS.MAX_PHONE_LEN),
-    country: clampStr(params.country, LIMITS.MAX_COUNTRY_LEN),
+    country: cleanCountry,
     phoneStatus: 'unverified',
     updatedAt: serverTimestamp(),
   });
+
+  if (params.emailVerified === true) {
+    const countryKey = normalizePlaceKey(cleanCountry);
+    const regionKey = normalizePlaceKey(cleanRegion);
+    if (countryKey && regionKey) {
+      batch.set(doc(db, 'regionalRecipients', params.uid), {
+        uid: params.uid,
+        countryKey,
+        regionKey,
+        emailVerified: true,
+        active: true,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
 
   try {
     await batch.commit();
@@ -137,12 +236,15 @@ export async function updateUserAccountSettings(params: {
   preferredLng: number;
   telephone: string;
   avatarUrl?: string | null;
+  suspended?: boolean;
 }): Promise<void> {
   const batch = writeBatch(db);
+  const cleanCountry = clampStr(normalizePlaceText(params.country), LIMITS.MAX_COUNTRY_LEN);
+  const cleanRegion = clampStr(normalizePlaceText(params.region), LIMITS.MAX_REGION_LEN);
   const userUpdate: Record<string, unknown> = {
     fullName: clampStr(params.fullName, LIMITS.MAX_NAME_LEN),
-    country: clampStr(params.country, LIMITS.MAX_COUNTRY_LEN),
-    region: clampStr(params.region, LIMITS.MAX_REGION_LEN),
+    country: cleanCountry,
+    region: cleanRegion,
     district: clampStr(params.district, LIMITS.MAX_AREA_LEN),
     preferredCommunity: clampStr(params.preferredCommunity, LIMITS.MAX_AREA_LEN),
     preferredLat: params.preferredLat,
@@ -158,10 +260,23 @@ export async function updateUserAccountSettings(params: {
 
   batch.update(doc(db, 'users', params.uid, 'private', 'contact'), {
     telephone: clampStr(params.telephone, LIMITS.MAX_PHONE_LEN),
-    country: clampStr(params.country, LIMITS.MAX_COUNTRY_LEN),
+    country: cleanCountry,
     phoneStatus: 'unverified',
     updatedAt: serverTimestamp(),
   });
+
+  const countryKey = normalizePlaceKey(cleanCountry);
+  const regionKey = normalizePlaceKey(cleanRegion);
+  if (countryKey && regionKey) {
+    batch.set(doc(db, 'regionalRecipients', params.uid), {
+      uid: params.uid,
+      countryKey,
+      regionKey,
+      emailVerified: true,
+      active: params.suspended !== true,
+      updatedAt: serverTimestamp(),
+    });
+  }
 
   try {
     await batch.commit();
@@ -211,6 +326,11 @@ export async function createCommunityIssue(params: {
   const issueId = makeId('issue');
   const batch = writeBatch(db);
 
+  const cleanCountry = clampStr(normalizePlaceText(params.country), LIMITS.MAX_COUNTRY_LEN);
+  const cleanRegion = clampStr(normalizePlaceText(params.region), LIMITS.MAX_REGION_LEN);
+  const cleanDistrict = clampStr(normalizePlaceText(params.district), LIMITS.MAX_AREA_LEN);
+  const cleanCommunity = clampStr(normalizePlaceText(params.community), LIMITS.MAX_AREA_LEN);
+
   const issuePayload: Record<string, unknown> = {
     id: issueId,
     reporterUid: params.reporter.uid,
@@ -218,10 +338,10 @@ export async function createCommunityIssue(params: {
     title: clampStr(params.title, LIMITS.MAX_TITLE_LEN),
     description: clampStr(params.description, LIMITS.MAX_DESC_LEN),
     category: params.category,
-    country: clampStr(params.country, LIMITS.MAX_COUNTRY_LEN),
-    region: clampStr(params.region, LIMITS.MAX_REGION_LEN),
-    district: clampStr(params.district, LIMITS.MAX_AREA_LEN),
-    community: clampStr(params.community, LIMITS.MAX_AREA_LEN),
+    country: cleanCountry,
+    region: cleanRegion,
+    district: cleanDistrict,
+    community: cleanCommunity,
     lat: params.lat,
     lng: params.lng,
     photoUrls: params.photoUrls.slice(0, LIMITS.MAX_PHOTOS),
@@ -250,10 +370,10 @@ export async function createCommunityIssue(params: {
     issueId,
     reporterUid: params.reporter.uid,
     telephone: clampStr(params.telephone, LIMITS.MAX_PHONE_LEN),
-    country: clampStr(params.country, LIMITS.MAX_COUNTRY_LEN),
-    region: clampStr(params.region, LIMITS.MAX_REGION_LEN),
-    district: clampStr(params.district, LIMITS.MAX_AREA_LEN),
-    community: clampStr(params.community, LIMITS.MAX_AREA_LEN),
+    country: cleanCountry,
+    region: cleanRegion,
+    district: cleanDistrict,
+    community: cleanCommunity,
     phoneStatus: params.reporter.phoneStatus || 'unverified',
     updatedAt: serverTimestamp(),
   });
@@ -270,47 +390,195 @@ export async function createCommunityIssue(params: {
     handleFirestoreError(err, OperationType.CREATE, `issues/${issueId}`);
   }
 
-  // Notify verified leaders covering this area (local-first: community -> fallback district -> regional)
-  try {
-    const leadersSnap = await getDocs(
-      query(
-        collection(db, 'verifiedLeaders'),
-        where('active', '==', true),
-        limit(50),
-      ),
-    );
-    const matchingLeaders = leadersSnap.docs
-      .map((d) => d.data() as VerifiedLeaderDirectory)
-      .filter((leader) => {
-        if (leader.tier === 'national') return false; // Never flood Presidents/National leaders with small local issues
-        return doesLeaderCoverIssue(leader, {
-          country: params.country,
-          region: params.region,
-          district: params.district,
-          community: params.community,
-        });
-      });
+  // Notify all eligible verified users registered in the affected region (plus covering non-national verified leaders)
+  const REGIONAL_PAGE_SIZE = 200;
+  const REGIONAL_MAX_RECIPIENTS = 1000;
+  const LEADER_PAGE_SIZE = 100;
+  const LEADER_MAX_SCANNED = 500;
+  const NOTIF_WRITE_CONCURRENCY = 10;
 
-    if (matchingLeaders.length > 0) {
-      const notifBatch = writeBatch(db);
-      for (const leader of matchingLeaders.slice(0, 10)) {
-        const notifId = `loc_${issueId}_${leader.uid}`.slice(0, 128);
-        notifBatch.set(doc(db, 'notifications', notifId), {
-          id: notifId,
-          recipientUid: leader.uid,
-          type: 'issue_local',
-          title: `New community issue in ${params.community}`,
-          body: `${params.category}: ${clampStr(params.title, 90)}`,
+  try {
+    const countryKey = normalizePlaceKey(cleanCountry);
+    const regionKey = normalizePlaceKey(cleanRegion);
+
+    const regionalCandidates: RegionalRecipientDirectory[] = [];
+    if (countryKey && regionKey) {
+      let lastRegionalDoc: QueryDocumentSnapshot<DocumentData> | null = null;
+      while (regionalCandidates.length < REGIONAL_MAX_RECIPIENTS) {
+        const remaining = REGIONAL_MAX_RECIPIENTS - regionalCandidates.length;
+        const pageLimit = Math.min(REGIONAL_PAGE_SIZE, remaining);
+        const regionalQ: Query<DocumentData> = lastRegionalDoc
+          ? query(
+              collection(db, 'regionalRecipients'),
+              where('countryKey', '==', countryKey),
+              where('regionKey', '==', regionKey),
+              where('active', '==', true),
+              where('emailVerified', '==', true),
+              orderBy(documentId()),
+              startAfter(lastRegionalDoc),
+              limit(pageLimit),
+            )
+          : query(
+              collection(db, 'regionalRecipients'),
+              where('countryKey', '==', countryKey),
+              where('regionKey', '==', regionKey),
+              where('active', '==', true),
+              where('emailVerified', '==', true),
+              orderBy(documentId()),
+              limit(pageLimit),
+            );
+        const snap: QuerySnapshot<DocumentData> = await getDocs(regionalQ);
+        for (const d of snap.docs) {
+          regionalCandidates.push(d.data() as RegionalRecipientDirectory);
+        }
+        if (snap.docs.length < pageLimit) break;
+        lastRegionalDoc = snap.docs[snap.docs.length - 1];
+      }
+      if (regionalCandidates.length >= REGIONAL_MAX_RECIPIENTS) {
+        console.warn('[notifications] regional recipient query reached safety ceiling', {
           issueId,
-          read: false,
-          createdAt: serverTimestamp(),
+          ceiling: REGIONAL_MAX_RECIPIENTS,
         });
       }
-      await notifBatch.commit();
+    }
+
+    const leaderCandidates: VerifiedLeaderDirectory[] = [];
+    let lastLeaderDoc: QueryDocumentSnapshot<DocumentData> | null = null;
+    while (leaderCandidates.length < LEADER_MAX_SCANNED) {
+      const remaining = LEADER_MAX_SCANNED - leaderCandidates.length;
+      const pageLimit = Math.min(LEADER_PAGE_SIZE, remaining);
+      const leaderQ: Query<DocumentData> = lastLeaderDoc
+        ? query(
+            collection(db, 'verifiedLeaders'),
+            where('active', '==', true),
+            orderBy(documentId()),
+            startAfter(lastLeaderDoc),
+            limit(pageLimit),
+          )
+        : query(
+            collection(db, 'verifiedLeaders'),
+            where('active', '==', true),
+            orderBy(documentId()),
+            limit(pageLimit),
+          );
+      const snap: QuerySnapshot<DocumentData> | null = await getDocs(leaderQ).catch((err) => {
+        console.warn('[notifications] failed to fetch verifiedLeaders page', {
+          issueId,
+          code:
+            typeof err === 'object' && err !== null && 'code' in err
+              ? String((err as {code?: unknown}).code)
+              : 'unknown',
+        });
+        return null;
+      });
+      if (!snap) break;
+      for (const d of snap.docs) {
+        leaderCandidates.push(d.data() as VerifiedLeaderDirectory);
+      }
+      if (snap.docs.length < pageLimit) break;
+      lastLeaderDoc = snap.docs[snap.docs.length - 1];
+    }
+
+    const regionalEligibleSet = new Set(regionalCandidates.map((r) => r.uid));
+    const issueLoc = {
+      country: cleanCountry,
+      region: cleanRegion,
+      district: cleanDistrict,
+      community: cleanCommunity,
+    };
+
+    const ineligibleUids = new Set<string>();
+    const leadersToCheck = leaderCandidates.filter(
+      (leader) =>
+        leader.uid !== params.reporter.uid &&
+        leader.tier !== 'national' &&
+        !regionalEligibleSet.has(leader.uid) &&
+        doesLeaderCoverIssue(leader, issueLoc),
+    );
+    await Promise.all(
+      leadersToCheck.map(async (leader) => {
+        const idxSnap = await getDoc(doc(db, 'regionalRecipients', leader.uid)).catch(() => null);
+        if (idxSnap?.exists()) {
+          const idxData = idxSnap.data() as RegionalRecipientDirectory;
+          if (idxData.active !== true || idxData.emailVerified !== true) {
+            ineligibleUids.add(leader.uid);
+          }
+        }
+      }),
+    );
+
+    const recipientUids = selectEligibleLocalIssueRecipients({
+      reporterUid: params.reporter.uid,
+      issue: issueLoc,
+      regionalCandidates,
+      leaderCandidates,
+      ineligibleUids,
+    });
+
+    if (recipientUids.length > 0) {
+      const locationLabel = cleanCommunity || cleanRegion;
+      const notifTitle = clampStr(`New community issue in ${locationLabel}`, 140);
+      const notifBody = clampStr(`${params.category}: ${clampStr(params.title, 90)}`, 600);
+      let createdCount = 0;
+      let failedCount = 0;
+
+      // Single-doc writes avoid Firestore's 20-call get()/exists() limit across a multi-recipient writeBatch;
+      // deterministic notifId ensures retries never create duplicate notifications.
+      for (let i = 0; i < recipientUids.length; i += NOTIF_WRITE_CONCURRENCY) {
+        const chunk = recipientUids.slice(i, i + NOTIF_WRITE_CONCURRENCY);
+        const results = await Promise.allSettled(
+          chunk.map(async (recipientUid) => {
+            const notifId = `loc_${issueId}_${recipientUid}`.slice(0, 128);
+            await setDoc(doc(db, 'notifications', notifId), {
+              id: notifId,
+              recipientUid,
+              type: 'issue_local',
+              title: notifTitle,
+              body: notifBody,
+              issueId,
+              read: false,
+              createdAt: serverTimestamp(),
+            });
+          }),
+        );
+        for (let idx = 0; idx < results.length; idx += 1) {
+          const res = results[idx];
+          if (res.status === 'fulfilled') {
+            createdCount += 1;
+          } else {
+            failedCount += 1;
+            const err = res.reason;
+            console.warn('[notifications] local notification write failed', {
+              issueId,
+              code:
+                typeof err === 'object' && err !== null && 'code' in err
+                  ? String((err as {code?: unknown}).code)
+                  : 'unknown',
+            });
+          }
+        }
+      }
+
+      if (failedCount > 0) {
+        console.warn('[notifications] local notification fanout completed with partial failures', {
+          issueId,
+          eligibleCount: recipientUids.length,
+          createdCount,
+          failedCount,
+        });
+      }
+
       void dispatchPushEvent({event: 'issue_local', issueId});
     }
-  } catch {
-    // Notification fanout failure should not block successful issue submission
+  } catch (err) {
+    // Notification fanout failure must not block successful issue submission
+    console.warn('[notifications] local issue fanout failed', {
+      issueId,
+      code:
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as {code?: unknown}).code)
+          : 'unknown',
+    });
   }
 
   return issueId;
@@ -1602,10 +1870,20 @@ export async function removeAdminOrInvite(kind: 'admin' | 'invite', id: string):
 
 export async function setUserSuspended(uid: string, suspended: boolean): Promise<void> {
   try {
-    await updateDoc(doc(db, 'users', uid), {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', uid), {
       suspended,
       updatedAt: serverTimestamp(),
     });
+    const idxRef = doc(db, 'regionalRecipients', uid);
+    const idxSnap = await getDoc(idxRef).catch(() => null);
+    if (idxSnap?.exists()) {
+      batch.update(idxRef, {
+        active: !suspended,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
   }

@@ -163,6 +163,7 @@ export function AccountLeaderView({
         preferredLng: coords?.lng ?? user.preferredLng,
         telephone: phoneCheck.cleaned,
         avatarUrl,
+        suspended: user.suspended,
       });
       setAccountMsg('Account settings saved. Your dashboard map now centers on your updated preferred community.');
       onProfileUpdated();
@@ -291,6 +292,7 @@ export function AccountLeaderView({
         }).catch(() => undefined);
       }
       await cleanupLocalPushOnSignOut();
+      await deleteDoc(doc(db, 'regionalRecipients', user.uid)).catch(() => undefined);
       await deleteDoc(doc(db, 'users', user.uid, 'private', 'contact')).catch(() => undefined);
       await deleteDoc(doc(db, 'users', user.uid)).catch(() => undefined);
       await signOut(auth);

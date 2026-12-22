@@ -251,6 +251,21 @@ service cloud.firestore {
         (!('acceptedAt' in d) || d.acceptedAt is timestamp);
     }
 
+    function isValidNormalizedPlaceKey(v, maxLen) {
+      return v is string && v.size() >= 1 && v.size() <= maxLen &&
+        v == v.lower() &&
+        !v.matches('^\\s.*|.*\\s$|.*\\s{2,}.*');
+    }
+
+    function isValidRegionalRecipient(d) {
+      return d.uid is string && isValidId(d.uid) &&
+        isValidNormalizedPlaceKey(d.countryKey, 80) &&
+        isValidNormalizedPlaceKey(d.regionKey, 100) &&
+        d.emailVerified is bool &&
+        d.active is bool &&
+        d.updatedAt is timestamp;
+    }
+
     // ---------- Users & Private Contact ----------
     match /users/{uid} {
       allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin(resource.data.country));
@@ -1044,6 +1059,65 @@ service cloud.firestore {
       allow delete: if isValidId(uid) && isAdmin('');
     }
 
+    // ---------- PII-Free Regional Notification Routing Index ----------
+    match /regionalRecipients/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (
+        request.auth.uid == uid ||
+        (resource.data.active == true && resource.data.emailVerified == true) ||
+        isAdmin('')
+      );
+      allow list: if isSignedIn() && isNotSuspended() && (
+        (resource.data.active == true && resource.data.emailVerified == true) ||
+        isAdmin('')
+      );
+      allow create: if isValidId(uid) && isSignedIn() &&
+        request.resource.data.keys().hasAll([
+          'uid', 'countryKey', 'regionKey', 'emailVerified', 'active', 'updatedAt'
+        ]) &&
+        request.resource.data.keys().hasOnly([
+          'uid', 'countryKey', 'regionKey', 'emailVerified', 'active', 'updatedAt'
+        ]) &&
+        isValidRegionalRecipient(request.resource.data) &&
+        request.resource.data.uid == uid &&
+        request.resource.data.updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/users/$(uid)) &&
+        request.resource.data.countryKey ==
+          getAfter(/databases/$(database)/documents/users/$(uid)).data.country.trim().lower() &&
+        request.resource.data.regionKey ==
+          getAfter(/databases/$(database)/documents/users/$(uid)).data.region.trim().lower() && (
+          (
+            request.auth.uid == uid &&
+            request.resource.data.emailVerified == true &&
+            request.resource.data.active ==
+              (getAfter(/databases/$(database)/documents/users/$(uid)).data.suspended == false)
+          ) ||
+          isAdmin('')
+        );
+      allow update: if isValidId(uid) && isSignedIn() &&
+        isValidRegionalRecipient(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/users/$(uid)) && (
+          (
+            request.auth.uid == uid &&
+            request.resource.data.emailVerified == true &&
+            request.resource.data.countryKey ==
+              getAfter(/databases/$(database)/documents/users/$(uid)).data.country.trim().lower() &&
+            request.resource.data.regionKey ==
+              getAfter(/databases/$(database)/documents/users/$(uid)).data.region.trim().lower() &&
+            request.resource.data.active ==
+              (getAfter(/databases/$(database)/documents/users/$(uid)).data.suspended == false)
+          ) ||
+          (
+            isAdmin('') &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'updatedAt']) &&
+            request.resource.data.active ==
+              (getAfter(/databases/$(database)/documents/users/$(uid)).data.suspended == false)
+          )
+        );
+      allow delete: if isValidId(uid) && (isAdmin('') || (isSignedIn() && request.auth.uid == uid));
+    }
+
     // ---------- Admins & Invites (Global Admin Authority & Atomic Invite Acceptance) ----------
     match /admins/{uid} {
       allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin(''));
@@ -1213,10 +1287,33 @@ service cloud.firestore {
                 request.resource.data.type == 'issue_local' &&
                 notifId == 'loc_' + request.resource.data.issueId + '_' + request.resource.data.recipientUid &&
                 get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.reporterUid == request.auth.uid &&
-                get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.active == true &&
-                get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.tier != 'national' &&
-                get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.country ==
-                  get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.country
+                get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.hiddenByModeration == false &&
+                exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)) &&
+                get(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)).data.suspended == false && (
+                  (
+                    exists(/databases/$(database)/documents/regionalRecipients/$(request.resource.data.recipientUid)) &&
+                    get(/databases/$(database)/documents/regionalRecipients/$(request.resource.data.recipientUid)).data.active == true &&
+                    get(/databases/$(database)/documents/regionalRecipients/$(request.resource.data.recipientUid)).data.emailVerified == true &&
+                    get(/databases/$(database)/documents/regionalRecipients/$(request.resource.data.recipientUid)).data.countryKey ==
+                      get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.country.trim().lower() &&
+                    get(/databases/$(database)/documents/regionalRecipients/$(request.resource.data.recipientUid)).data.regionKey ==
+                      get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.region.trim().lower()
+                  ) ||
+                  (
+                    exists(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)) &&
+                    get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.active == true &&
+                    get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.tier != 'national' &&
+                    get(/databases/$(database)/documents/verifiedLeaders/$(request.resource.data.recipientUid)).data.country.trim().lower() ==
+                      get(/databases/$(database)/documents/issues/$(request.resource.data.issueId)).data.country.trim().lower() &&
+                    (
+                      !exists(/databases/$(database)/documents/regionalRecipients/$(request.resource.data.recipientUid)) ||
+                      (
+                        get(/databases/$(database)/documents/regionalRecipients/$(request.resource.data.recipientUid)).data.active == true &&
+                        get(/databases/$(database)/documents/regionalRecipients/$(request.resource.data.recipientUid)).data.emailVerified == true
+                      )
+                    )
+                  )
+                )
               ) ||
               (
                 request.resource.data.type == 'issue_escalated' &&

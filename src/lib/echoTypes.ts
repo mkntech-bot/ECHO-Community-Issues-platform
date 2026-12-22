@@ -344,3 +344,13 @@ export interface UserPushSubscription {
   updatedAt: Timestamp;
 }
 
+export interface RegionalRecipientDirectory {
+  uid: string;
+  countryKey: string;
+  regionKey: string;
+  emailVerified: boolean;
+  active: boolean;
+  updatedAt: Timestamp;
+}
+
+

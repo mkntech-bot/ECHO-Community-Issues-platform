@@ -259,11 +259,11 @@ export async function firestoreGetDoc<T = Record<string, unknown>>(
   return fromFirestoreDoc<T>(doc);
 }
 
-export async function firestoreRunQuery<T = Record<string, unknown>>(
+export async function firestoreRunQueryDocs<T = Record<string, unknown>>(
   structuredQuery: Record<string, unknown>,
   idToken?: string | null,
   parentSubpath?: string,
-): Promise<T[]> {
+): Promise<Array<{name: string; data: T}>> {
   const parentUrl = parentSubpath
     ? `${FIRESTORE_BASE_URL}/${parentSubpath.replace(/^\/+/, '')}:runQuery`
     : `${FIRESTORE_BASE_URL}:runQuery`;
@@ -279,13 +279,22 @@ export async function firestoreRunQuery<T = Record<string, unknown>>(
     throw new Error(`Firestore query failed (${res.status}): ${msg.slice(0, 220)}`);
   }
   const rows = (await res.json()) as Array<{document?: FirestoreDocument}>;
-  const items: T[] = [];
+  const items: Array<{name: string; data: T}> = [];
   for (const row of rows) {
-    if (row.document) {
-      items.push(fromFirestoreDoc<T>(row.document));
+    if (row.document && typeof row.document.name === 'string') {
+      items.push({name: row.document.name, data: fromFirestoreDoc<T>(row.document)});
     }
   }
   return items;
+}
+
+export async function firestoreRunQuery<T = Record<string, unknown>>(
+  structuredQuery: Record<string, unknown>,
+  idToken?: string | null,
+  parentSubpath?: string,
+): Promise<T[]> {
+  const docs = await firestoreRunQueryDocs<T>(structuredQuery, idToken, parentSubpath);
+  return docs.map((item) => item.data);
 }
 
 // ---------- Authoritative Role & Geographical Scope Resolution ----------

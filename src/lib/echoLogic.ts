@@ -154,19 +154,83 @@ export function canCommunityEscalate(issue: CommunityIssue, nowMs = Date.now()):
   return {eligible, daysElapsed, nextTier};
 }
 
+export function normalizePlaceText(value?: string | null): string {
+  return (value || '').trim().replace(/\s+/g, ' ');
+}
+
+export function normalizePlaceKey(value?: string | null): string {
+  return normalizePlaceText(value).toLowerCase();
+}
+
 export function doesLeaderCoverIssue(
   leader: Pick<VerifiedLeaderDirectory, 'active' | 'country' | 'tier' | 'areaOfResponsibility'> | null | undefined,
   issue: Pick<CommunityIssue, 'country' | 'region' | 'district' | 'community'>,
 ): boolean {
   if (!leader || !leader.active) return false;
-  if (leader.country.trim().toLowerCase() !== issue.country.trim().toLowerCase()) return false;
-  const area = leader.areaOfResponsibility.trim().toLowerCase();
+  if (normalizePlaceKey(leader.country) !== normalizePlaceKey(issue.country)) return false;
+  const area = normalizePlaceKey(leader.areaOfResponsibility);
+  if (!area) return false;
   if (leader.tier === 'national') return true;
-  if (leader.tier === 'regional') return area === issue.region.trim().toLowerCase();
-  if (leader.tier === 'district') return area === issue.district.trim().toLowerCase();
-  if (leader.tier === 'community') return area === issue.community.trim().toLowerCase();
+  if (leader.tier === 'regional') return area === normalizePlaceKey(issue.region);
+  if (leader.tier === 'district') return area === normalizePlaceKey(issue.district);
+  if (leader.tier === 'community') return area === normalizePlaceKey(issue.community);
   return false;
 }
+
+export interface RegionalRecipientCandidate {
+  uid: string;
+  countryKey: string;
+  regionKey: string;
+  emailVerified: boolean;
+  active: boolean;
+}
+
+/**
+ * Selects unique eligible recipient UIDs for `issue_local` notifications:
+ * - Includes ordinary active email-verified users registered in the exact normalized country + region
+ * - Includes active non-national verified leaders covering the issue (unless flagged inactive/unverified)
+ * - Strictly excludes the reporter, suspended/inactive accounts, unverified accounts, and other regions
+ */
+export function selectEligibleLocalIssueRecipients(params: {
+  reporterUid: string;
+  issue: Pick<CommunityIssue, 'country' | 'region' | 'district' | 'community'>;
+  regionalCandidates: ReadonlyArray<RegionalRecipientCandidate>;
+  leaderCandidates: ReadonlyArray<
+    Pick<VerifiedLeaderDirectory, 'uid' | 'active' | 'country' | 'tier' | 'areaOfResponsibility'>
+  >;
+  ineligibleUids?: ReadonlySet<string>;
+}): string[] {
+  const issueCountryKey = normalizePlaceKey(params.issue.country);
+  const issueRegionKey = normalizePlaceKey(params.issue.region);
+  if (!issueCountryKey || !issueRegionKey) return [];
+
+  const recipientSet = new Set<string>();
+  const blocked = params.ineligibleUids;
+
+  for (const candidate of params.regionalCandidates) {
+    if (!candidate.uid || candidate.uid === params.reporterUid) continue;
+    if (candidate.active !== true || candidate.emailVerified !== true) continue;
+    if (blocked?.has(candidate.uid)) continue;
+    if (
+      normalizePlaceKey(candidate.countryKey) === issueCountryKey &&
+      normalizePlaceKey(candidate.regionKey) === issueRegionKey
+    ) {
+      recipientSet.add(candidate.uid);
+    }
+  }
+
+  for (const leader of params.leaderCandidates) {
+    if (!leader.uid || leader.uid === params.reporterUid) continue;
+    if (leader.tier === 'national') continue;
+    if (blocked?.has(leader.uid)) continue;
+    if (doesLeaderCoverIssue(leader, params.issue)) {
+      recipientSet.add(leader.uid);
+    }
+  }
+
+  return Array.from(recipientSet);
+}
+
 
 export function validateTelephone(raw: string): {valid: boolean; message?: string; cleaned: string} {
   const cleaned = raw.trim();

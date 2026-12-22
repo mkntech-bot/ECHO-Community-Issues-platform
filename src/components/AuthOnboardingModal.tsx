@@ -394,6 +394,7 @@ export function AuthOnboardingModal({
         preferredLng: coords?.lng ?? -1.2466,
         telephone: phoneCheck.cleaned,
         avatarUrl,
+        emailVerified: pendingFirebaseUser.emailVerified === true,
       });
       onCompleted();
     } catch (err) {
