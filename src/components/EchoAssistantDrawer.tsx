@@ -300,7 +300,7 @@ function DraftApprovalCard({
               key={issue.id}
               type="button"
               onClick={() => onOpenIssue(issue)}
-              className="echo-liquid-control min-h-[32px] px-3 py-1 rounded-full text-[11px] font-medium text-sky-200 inline-flex items-center gap-1 cursor-pointer"
+              className="echo-liquid-control-dark min-h-[32px] px-3 py-1 rounded-full text-[11px] font-medium text-sky-200 inline-flex items-center gap-1 cursor-pointer"
             >
               <span className="truncate max-w-[200px]">Open: {issue.title.slice(0, 42)}</span>
               <ArrowUpRight className="w-3 h-3 shrink-0" />
@@ -530,10 +530,10 @@ export function EchoAssistantDrawer({
                 title="View recent AI activity audit log"
                 aria-label="Toggle AI audit trail"
                 aria-expanded={auditOpen}
-                className={`echo-liquid-control min-h-[38px] px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`echo-liquid-control-dark min-h-[38px] px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   auditOpen
-                    ? 'echo-liquid-control-active'
-                    : 'text-slate-200 hover:text-white'
+                    ? 'echo-liquid-control-dark-active'
+                    : 'text-slate-100 hover:text-white'
                 }`}
               >
                 <ClipboardList className="w-3.5 h-3.5 shrink-0" />
@@ -546,7 +546,7 @@ export function EchoAssistantDrawer({
                 onClick={handleResetChat}
                 title="New conversation"
                 aria-label="Start new conversation"
-                className="echo-liquid-control min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-300 hover:text-white cursor-pointer"
+                className="echo-liquid-control-dark min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-100 hover:text-white cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
               </button>
@@ -555,7 +555,7 @@ export function EchoAssistantDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close ECHO AI"
-              className="echo-liquid-control min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-300 hover:text-white cursor-pointer"
+              className="echo-liquid-control-dark min-h-[38px] min-w-[38px] flex items-center justify-center rounded-full text-slate-100 hover:text-white cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

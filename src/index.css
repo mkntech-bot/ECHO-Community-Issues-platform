@@ -1409,6 +1409,66 @@ html.dark .echo-liquid-control-active {
     inset 0 -2px 8px rgba(56, 189, 248, 0.28);
 }
 
+/* Permanently dark liquid-glass control for always-dark surfaces (e.g. ECHO AI drawer header) */
+.echo-liquid-control-dark {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 46, 86, 0.78) 0%,
+    rgba(10, 23, 49, 0.88) 100%
+  );
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  color: #e2e8f0;
+  backdrop-filter: blur(16px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+  box-shadow:
+    0 6px 18px -8px rgba(2, 6, 23, 0.78),
+    inset 0 1px 1px rgba(224, 242, 254, 0.22),
+    inset 0 -2px 6px rgba(56, 189, 248, 0.14);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1.35, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms ease,
+    color 180ms ease;
+}
+
+.echo-liquid-control-dark:hover {
+  transform: translateY(-1px);
+  color: #ffffff;
+  border-color: rgba(125, 211, 252, 0.52);
+  box-shadow:
+    0 9px 22px -8px rgba(14, 165, 233, 0.38),
+    inset 0 1px 1.5px rgba(224, 242, 254, 0.32),
+    inset 0 -2px 8px rgba(56, 189, 248, 0.26);
+}
+
+.echo-liquid-control-dark:active {
+  transform: translateY(0.5px) scale(0.97);
+  transition-duration: 110ms;
+}
+
+.echo-liquid-control-dark:focus-visible {
+  outline: none;
+  border-color: rgba(125, 211, 252, 0.78);
+  box-shadow:
+    0 0 0 3px rgba(56, 189, 248, 0.22),
+    inset 0 1px 1.5px rgba(224, 242, 254, 0.32);
+}
+
+.echo-liquid-control-dark-active {
+  background: linear-gradient(
+    180deg,
+    rgba(56, 189, 248, 0.34) 0%,
+    rgba(29, 78, 216, 0.32) 58%,
+    rgba(14, 165, 233, 0.28) 100%
+  );
+  border-color: rgba(186, 230, 253, 0.55);
+  color: #f0f9ff;
+  box-shadow:
+    0 6px 20px -6px rgba(56, 189, 248, 0.48),
+    inset 0 1px 1.5px rgba(224, 242, 254, 0.44),
+    inset 0 -2px 8px rgba(56, 189, 248, 0.3);
+}
+
 /* Liquid-Glass Segmented Control Tracks (History, Notifications, Admin) */
 .echo-liquid-segment {
   background: linear-gradient(
@@ -1681,35 +1741,79 @@ html.dark .echo-liquid-segment-active {
 .echo-auth-glass-modal {
   position: relative;
   background: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(241, 247, 255, 0.88) 58%,
-    rgba(232, 242, 255, 0.92) 100%
+    145deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(236, 246, 255, 0.68) 48%,
+    rgba(219, 234, 254, 0.74) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(28px) saturate(185%);
-  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(32px) saturate(195%);
+  -webkit-backdrop-filter: blur(32px) saturate(195%);
   box-shadow:
-    0 32px 80px -24px rgba(15, 41, 92, 0.42),
-    0 8px 28px -10px rgba(37, 99, 235, 0.2),
-    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.96),
-    inset 0 -2px 14px rgba(59, 130, 246, 0.1);
+    0 34px 90px -24px rgba(15, 41, 92, 0.44),
+    0 10px 30px -10px rgba(37, 99, 235, 0.24),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.98),
+    inset 0 -3px 18px rgba(56, 189, 248, 0.16);
   animation: echo-auth-modal-enter 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.echo-auth-glass-modal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 20;
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.48) 0%,
+    rgba(255, 255, 255, 0.08) 22%,
+    transparent 45%,
+    rgba(125, 211, 252, 0.08) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
 }
 
 html.dark .echo-auth-glass-modal {
   background: linear-gradient(
-    155deg,
-    rgba(13, 30, 62, 0.88) 0%,
-    rgba(7, 18, 40, 0.92) 60%,
-    rgba(5, 13, 30, 0.95) 100%
+    145deg,
+    rgba(14, 34, 70, 0.78) 0%,
+    rgba(7, 19, 44, 0.82) 52%,
+    rgba(4, 12, 30, 0.88) 100%
   );
-  border: 1px solid rgba(125, 211, 252, 0.24);
+  border: 1px solid rgba(186, 230, 253, 0.3);
   box-shadow:
-    0 36px 90px -20px rgba(2, 6, 23, 0.9),
-    0 0 0 1px rgba(56, 189, 248, 0.08),
-    inset 0 1.5px 2px rgba(224, 242, 254, 0.2),
-    inset 0 -3px 18px rgba(56, 189, 248, 0.12);
+    0 38px 100px -20px rgba(2, 6, 23, 0.92),
+    0 0 0 1px rgba(56, 189, 248, 0.14),
+    inset 0 1.5px 2px rgba(224, 242, 254, 0.3),
+    inset 0 -4px 22px rgba(56, 189, 248, 0.18);
+}
+
+html.dark .echo-auth-glass-modal::before {
+  background: linear-gradient(
+    165deg,
+    rgba(224, 242, 254, 0.16) 0%,
+    rgba(125, 211, 252, 0.03) 26%,
+    transparent 48%,
+    rgba(56, 189, 248, 0.1) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(186, 230, 253, 0.12);
+}
+
+/* Soft ambient caustic light behind the right liquid-glass form controls */
+.echo-auth-form-pane {
+  position: relative;
+  background:
+    radial-gradient(120% 55% at 15% 0%, rgba(255, 255, 255, 0.62) 0%, transparent 55%),
+    radial-gradient(90% 50% at 88% 100%, rgba(56, 189, 248, 0.2) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32) 0%, rgba(232, 244, 255, 0.2) 100%);
+}
+
+html.dark .echo-auth-form-pane {
+  background:
+    radial-gradient(110% 55% at 18% 0%, rgba(125, 211, 252, 0.15) 0%, transparent 55%),
+    radial-gradient(95% 55% at 90% 100%, rgba(14, 165, 233, 0.22) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(16, 40, 82, 0.26) 0%, rgba(5, 14, 34, 0.36) 100%);
 }
 
 .echo-auth-earth-img {
@@ -1722,75 +1826,296 @@ html.dark .echo-auth-glass-modal {
   will-change: transform;
 }
 
+/* Frosted Liquid-Glass Text Inputs & Selects inside the auth modal */
 .echo-auth-input {
-  background: rgba(255, 255, 255, 0.78);
-  border: 1px solid rgba(148, 163, 184, 0.36);
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(235, 245, 255, 0.56) 55%,
+    rgba(224, 240, 255, 0.68) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(16px) saturate(175%);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  box-shadow:
+    0 6px 16px -8px rgba(15, 41, 92, 0.18),
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -2px 6px rgba(59, 130, 246, 0.11);
   transition:
-    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    background-color 180ms ease;
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 200ms ease,
+    transform 180ms cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 
 .echo-auth-input:hover {
-  border-color: rgba(59, 130, 246, 0.5);
-  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(96, 165, 250, 0.72);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(239, 246, 255, 0.72) 55%,
+    rgba(224, 242, 254, 0.8) 100%
+  );
+  box-shadow:
+    0 8px 20px -8px rgba(37, 99, 235, 0.24),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 1),
+    inset 0 -2px 8px rgba(59, 130, 246, 0.16);
 }
 
 .echo-auth-input:focus {
   outline: none;
-  background: rgba(255, 255, 255, 0.98);
-  border-color: rgba(37, 99, 235, 0.72);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(240, 249, 255, 0.86) 100%
+  );
+  border-color: rgba(37, 99, 235, 0.75);
   box-shadow:
-    0 0 0 3px rgba(59, 130, 246, 0.16),
-    inset 0 1px 2px rgba(255, 255, 255, 0.9);
+    0 0 0 3px rgba(59, 130, 246, 0.18),
+    0 10px 24px -10px rgba(37, 99, 235, 0.32),
+    inset 0 1.5px 2px rgba(255, 255, 255, 1),
+    inset 0 -2.5px 8px rgba(56, 189, 248, 0.2);
 }
 
 html.dark .echo-auth-input {
-  background: rgba(15, 34, 68, 0.62);
-  border: 1px solid rgba(125, 211, 252, 0.22);
-  box-shadow: inset 0 1px 2px rgba(2, 6, 23, 0.45);
+  background: linear-gradient(
+    180deg,
+    rgba(30, 62, 114, 0.46) 0%,
+    rgba(12, 29, 60, 0.56) 60%,
+    rgba(9, 22, 48, 0.68) 100%
+  );
+  border: 1px solid rgba(186, 230, 253, 0.24);
+  box-shadow:
+    0 8px 20px -10px rgba(2, 6, 23, 0.78),
+    inset 0 1.5px 1px rgba(224, 242, 254, 0.22),
+    inset 0 -2px 8px rgba(56, 189, 248, 0.14);
 }
 
 html.dark .echo-auth-input:hover {
-  border-color: rgba(125, 211, 252, 0.42);
-  background: rgba(19, 42, 82, 0.78);
+  border-color: rgba(125, 211, 252, 0.48);
+  background: linear-gradient(
+    180deg,
+    rgba(36, 74, 134, 0.54) 0%,
+    rgba(15, 36, 74, 0.66) 60%,
+    rgba(11, 28, 58, 0.74) 100%
+  );
+  box-shadow:
+    0 10px 24px -10px rgba(14, 165, 233, 0.3),
+    inset 0 1.5px 1.5px rgba(224, 242, 254, 0.28),
+    inset 0 -2.5px 9px rgba(56, 189, 248, 0.2);
 }
 
 html.dark .echo-auth-input:focus {
-  background: rgba(20, 46, 88, 0.88);
-  border-color: rgba(56, 189, 248, 0.75);
+  background: linear-gradient(
+    180deg,
+    rgba(42, 84, 148, 0.62) 0%,
+    rgba(16, 40, 82, 0.74) 100%
+  );
+  border-color: rgba(125, 211, 252, 0.78);
   box-shadow:
-    0 0 0 3px rgba(56, 189, 248, 0.18),
-    inset 0 1px 2px rgba(224, 242, 254, 0.14);
+    0 0 0 3px rgba(56, 189, 248, 0.2),
+    0 12px 26px -10px rgba(14, 165, 233, 0.42),
+    inset 0 1.5px 2px rgba(224, 242, 254, 0.34),
+    inset 0 -2.5px 10px rgba(56, 189, 248, 0.28);
 }
 
+/* Liquid-Glass Segmented Switcher */
 .echo-auth-segment-track {
-  background: rgba(226, 232, 240, 0.72);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.08);
+  background: linear-gradient(
+    180deg,
+    rgba(203, 213, 225, 0.45) 0%,
+    rgba(226, 232, 240, 0.58) 55%,
+    rgba(241, 245, 249, 0.62) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  box-shadow:
+    inset 0 2px 6px rgba(15, 41, 92, 0.14),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.9),
+    0 4px 12px -6px rgba(15, 41, 92, 0.16);
 }
 
 html.dark .echo-auth-segment-track {
-  background: rgba(8, 20, 44, 0.72);
-  border: 1px solid rgba(125, 211, 252, 0.16);
-  box-shadow: inset 0 1px 3px rgba(2, 6, 23, 0.55);
+  background: linear-gradient(
+    180deg,
+    rgba(4, 12, 28, 0.72) 0%,
+    rgba(10, 24, 52, 0.64) 100%
+  );
+  border: 1px solid rgba(186, 230, 253, 0.2);
+  box-shadow:
+    inset 0 2px 8px rgba(2, 6, 23, 0.75),
+    inset 0 -1px 1px rgba(125, 211, 252, 0.14),
+    0 6px 16px -8px rgba(2, 6, 23, 0.8);
 }
 
 .echo-auth-segment-thumb {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(239, 246, 255, 0.92) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(235, 245, 255, 0.88) 62%,
+    rgba(219, 234, 254, 0.92) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.98);
   box-shadow:
-    0 4px 12px -4px rgba(15, 41, 92, 0.22),
-    inset 0 1px 1px rgba(255, 255, 255, 1);
-  transition: transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1);
+    0 6px 16px -5px rgba(37, 99, 235, 0.3),
+    0 1px 3px rgba(15, 23, 42, 0.08),
+    inset 0 1.5px 1px rgba(255, 255, 255, 1),
+    inset 0 -2px 6px rgba(56, 189, 248, 0.2);
+  transition: transform 280ms cubic-bezier(0.22, 1.28, 0.36, 1);
 }
 
 html.dark .echo-auth-segment-thumb {
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.28) 0%, rgba(14, 165, 233, 0.18) 100%);
-  border: 1px solid rgba(125, 211, 252, 0.38);
+  background: linear-gradient(
+    180deg,
+    rgba(125, 211, 252, 0.4) 0%,
+    rgba(56, 189, 248, 0.28) 52%,
+    rgba(14, 165, 233, 0.24) 100%
+  );
+  border: 1px solid rgba(224, 242, 254, 0.5);
   box-shadow:
-    0 4px 14px -4px rgba(14, 165, 233, 0.42),
-    inset 0 1px 1px rgba(224, 242, 254, 0.3);
+    0 6px 18px -5px rgba(14, 165, 233, 0.52),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.48),
+    inset 0 -2px 8px rgba(56, 189, 248, 0.32);
+}
+
+/* Liquid-Glass Inner Cards (notices, email verify box, avatar card, privacy note) */
+.echo-auth-glass-card {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(236, 246, 255, 0.48) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  box-shadow:
+    0 10px 24px -14px rgba(15, 41, 92, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.94),
+    inset 0 -2px 8px rgba(59, 130, 246, 0.1);
+}
+
+html.dark .echo-auth-glass-card {
+  background: linear-gradient(
+    155deg,
+    rgba(30, 62, 114, 0.42) 0%,
+    rgba(10, 24, 52, 0.54) 100%
+  );
+  border: 1px solid rgba(186, 230, 253, 0.22);
+  box-shadow:
+    0 12px 26px -14px rgba(2, 6, 23, 0.82),
+    inset 0 1.5px 1px rgba(224, 242, 254, 0.2),
+    inset 0 -2px 10px rgba(56, 189, 248, 0.14);
+}
+
+.echo-auth-glass-card--blue {
+  background: linear-gradient(
+    155deg,
+    rgba(239, 246, 255, 0.78) 0%,
+    rgba(219, 234, 254, 0.52) 100%
+  );
+  border-color: rgba(147, 197, 253, 0.68);
+  box-shadow:
+    0 10px 24px -14px rgba(37, 99, 235, 0.26),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 10px rgba(56, 189, 248, 0.16);
+}
+
+html.dark .echo-auth-glass-card--blue {
+  background: linear-gradient(
+    155deg,
+    rgba(14, 165, 233, 0.22) 0%,
+    rgba(15, 38, 82, 0.52) 100%
+  );
+  border-color: rgba(125, 211, 252, 0.34);
+}
+
+.echo-auth-glass-card--emerald {
+  background: linear-gradient(
+    155deg,
+    rgba(236, 253, 245, 0.82) 0%,
+    rgba(209, 250, 229, 0.58) 100%
+  );
+  border-color: rgba(110, 231, 183, 0.7);
+  box-shadow:
+    0 10px 22px -14px rgba(16, 185, 129, 0.26),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -2px 8px rgba(16, 185, 129, 0.14);
+}
+
+html.dark .echo-auth-glass-card--emerald {
+  background: linear-gradient(
+    155deg,
+    rgba(16, 185, 129, 0.22) 0%,
+    rgba(6, 78, 59, 0.45) 100%
+  );
+  border-color: rgba(110, 231, 183, 0.32);
+}
+
+.echo-auth-glass-card--red {
+  background: linear-gradient(
+    155deg,
+    rgba(254, 242, 242, 0.86) 0%,
+    rgba(254, 226, 226, 0.6) 100%
+  );
+  border-color: rgba(252, 165, 165, 0.72);
+  box-shadow:
+    0 10px 22px -14px rgba(239, 68, 68, 0.24),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -2px 8px rgba(239, 68, 68, 0.12);
+}
+
+html.dark .echo-auth-glass-card--red {
+  background: linear-gradient(
+    155deg,
+    rgba(239, 68, 68, 0.22) 0%,
+    rgba(127, 29, 29, 0.42) 100%
+  );
+  border-color: rgba(252, 165, 165, 0.34);
+}
+
+.echo-auth-divider-line {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(148, 163, 184, 0.45) 50%,
+    transparent 100%
+  );
+}
+
+html.dark .echo-auth-divider-line {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(125, 211, 252, 0.28) 50%,
+    transparent 100%
+  );
+}
+
+.echo-auth-footer-bar {
+  border-top: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.18);
+}
+
+html.dark .echo-auth-footer-bar {
+  border-top: 1px solid rgba(186, 230, 253, 0.16);
+  box-shadow: inset 0 1px 0 rgba(2, 6, 23, 0.55);
+}
+
+.echo-auth-eye-btn {
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 150ms ease;
+}
+
+.echo-auth-eye-btn:hover {
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.9), 0 2px 6px rgba(15, 41, 92, 0.1);
+}
+
+html.dark .echo-auth-eye-btn:hover {
+  background: rgba(125, 211, 252, 0.16);
+  box-shadow: inset 0 1px 1px rgba(224, 242, 254, 0.22);
 }
 
 @keyframes echo-auth-panel-from-left {

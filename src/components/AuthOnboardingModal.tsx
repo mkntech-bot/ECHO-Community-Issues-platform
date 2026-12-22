@@ -470,7 +470,7 @@ export function AuthOnboardingModal({
         : 'Report civic issues, confirm what you witness, and track real resolutions together.';
 
   const fieldClassName =
-    'echo-auth-input w-full px-3.5 py-2.5 text-sm rounded-xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500';
+    'echo-auth-input w-full px-3.5 py-2.5 text-sm rounded-2xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500';
 
   return (
     <div
@@ -553,7 +553,7 @@ export function AuthOnboardingModal({
         </div>
 
         {/* Right Panel: Frosted Liquid-Glass Form Surface */}
-        <div className="flex flex-col min-h-0 flex-1 overflow-hidden">
+        <div className="echo-auth-form-pane flex flex-col min-h-0 flex-1 overflow-hidden">
           <div className="px-5 sm:px-7 pt-5 sm:pt-6 pb-3 flex items-start justify-between gap-3 shrink-0">
             <div className="space-y-1 min-w-0">
               <h2 className="font-['Outfit',var(--font-display)] text-xl sm:text-[23px] font-semibold tracking-[-0.015em] text-slate-900 dark:text-white leading-tight">
@@ -577,28 +577,28 @@ export function AuthOnboardingModal({
 
           <div className="echo-auth-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-7 pb-6 pt-1 space-y-4">
             {reasonMessage && !pendingFirebaseUser && (
-              <div className="p-3.5 rounded-2xl bg-blue-50/75 dark:bg-sky-400/10 border border-blue-200/70 dark:border-sky-300/25 text-xs sm:text-[13px] text-slate-800 dark:text-sky-100 whitespace-pre-line leading-relaxed">
+              <div className="echo-auth-glass-card echo-auth-glass-card--blue p-3.5 rounded-2xl text-xs sm:text-[13px] text-slate-800 dark:text-sky-100 whitespace-pre-line leading-relaxed">
                 {reasonMessage}
               </div>
             )}
 
             {verificationNotice && (
-              <div className="p-3 rounded-2xl bg-emerald-50/85 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/70 text-sm text-emerald-800 dark:text-emerald-200 flex items-start gap-2.5">
+              <div className="echo-auth-glass-card echo-auth-glass-card--emerald p-3 rounded-2xl text-sm text-emerald-800 dark:text-emerald-200 flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
                 <span>{verificationNotice}</span>
               </div>
             )}
 
             {authError && (
-              <div className="p-3 rounded-2xl bg-red-50/90 dark:bg-red-950/60 border border-red-200/80 dark:border-red-900/70 text-sm text-red-800 dark:text-red-200">
+              <div className="echo-auth-glass-card echo-auth-glass-card--red p-3 rounded-2xl text-sm text-red-800 dark:text-red-200">
                 {authError}
               </div>
             )}
 
             {isVerifyEmailStep ? (
               <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-white/[0.04] border border-blue-200/70 dark:border-sky-300/20 flex items-start gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-sky-500/25">
+                <div className="echo-auth-glass-card echo-auth-glass-card--blue p-4 rounded-2xl flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shrink-0 shadow-[0_6px_16px_-4px_rgba(14,165,233,0.48),inset_0_1px_1px_rgba(255,255,255,0.5)]">
                     <MailCheck className="w-5 h-5" />
                   </div>
                   <div className="space-y-1 min-w-0">
@@ -655,7 +655,7 @@ export function AuthOnboardingModal({
                   </button>
                 </div>
 
-                <div className="pt-3 border-t border-slate-200/75 dark:border-white/[0.08] flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+                <div className="echo-auth-footer-bar pt-3 flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
                   <span>Wrong email or want to browse first?</span>
                   <button
                     type="button"
@@ -739,11 +739,11 @@ export function AuthOnboardingModal({
                   </button>
 
                   <div className="relative flex items-center py-0.5">
-                    <div className="flex-grow border-t border-slate-200/80 dark:border-white/[0.1]" />
-                    <span className="px-3 text-[11.5px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    <div className="echo-auth-divider-line flex-grow" />
+                    <span className="px-3 text-[11.5px] font-medium text-slate-500 dark:text-slate-300/80 whitespace-nowrap">
                       {authMode === 'signin' ? 'or sign in with email' : 'or register with email'}
                     </span>
-                    <div className="flex-grow border-t border-slate-200/80 dark:border-white/[0.1]" />
+                    <div className="echo-auth-divider-line flex-grow" />
                   </div>
 
                   {authMode === 'signin' ? (
@@ -756,7 +756,7 @@ export function AuthOnboardingModal({
                           Email address
                         </label>
                         <div className="relative">
-                          <Mail className="w-4 h-4 text-slate-400 dark:text-sky-300/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Mail className="w-4 h-4 text-blue-600/70 dark:text-sky-300/80 absolute z-10 left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="echo-signin-email"
                             type="email"
@@ -788,7 +788,7 @@ export function AuthOnboardingModal({
                           </button>
                         </div>
                         <div className="relative">
-                          <Lock className="w-4 h-4 text-slate-400 dark:text-sky-300/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Lock className="w-4 h-4 text-blue-600/70 dark:text-sky-300/80 absolute z-10 left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="echo-signin-password"
                             type={showPassword ? 'text' : 'password'}
@@ -804,7 +804,7 @@ export function AuthOnboardingModal({
                             type="button"
                             onClick={() => setShowPassword((v) => !v)}
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-sky-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+                            className="echo-auth-eye-btn absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-blue-700 dark:text-slate-300/80 dark:hover:text-sky-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
                           >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
@@ -836,7 +836,7 @@ export function AuthOnboardingModal({
                           Full name
                         </label>
                         <div className="relative">
-                          <UserIcon className="w-4 h-4 text-slate-400 dark:text-sky-300/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <UserIcon className="w-4 h-4 text-blue-600/70 dark:text-sky-300/80 absolute z-10 left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="echo-register-name"
                             type="text"
@@ -859,7 +859,7 @@ export function AuthOnboardingModal({
                           Email address
                         </label>
                         <div className="relative">
-                          <Mail className="w-4 h-4 text-slate-400 dark:text-sky-300/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Mail className="w-4 h-4 text-blue-600/70 dark:text-sky-300/80 absolute z-10 left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="echo-register-email"
                             type="email"
@@ -898,7 +898,7 @@ export function AuthOnboardingModal({
                           )}
                         </div>
                         <div className="relative">
-                          <Lock className="w-4 h-4 text-slate-400 dark:text-sky-300/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Lock className="w-4 h-4 text-blue-600/70 dark:text-sky-300/80 absolute z-10 left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="echo-register-password"
                             type={showPassword ? 'text' : 'password'}
@@ -914,7 +914,7 @@ export function AuthOnboardingModal({
                             type="button"
                             onClick={() => setShowPassword((v) => !v)}
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
-                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-sky-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+                            className="echo-auth-eye-btn absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-blue-700 dark:text-slate-300/80 dark:hover:text-sky-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
                           >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
@@ -949,7 +949,7 @@ export function AuthOnboardingModal({
                           Confirm password
                         </label>
                         <div className="relative">
-                          <Lock className="w-4 h-4 text-slate-400 dark:text-sky-300/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <Lock className="w-4 h-4 text-blue-600/70 dark:text-sky-300/80 absolute z-10 left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                           <input
                             id="echo-register-confirm"
                             type={showPassword ? 'text' : 'password'}
@@ -993,7 +993,7 @@ export function AuthOnboardingModal({
                     </form>
                   )}
 
-                  <div className="pt-2.5 border-t border-slate-200/75 dark:border-white/[0.08] flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                  <div className="echo-auth-footer-bar pt-2.5 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                     <span>{authMode === 'signin' ? 'New to ECHO?' : 'Already have an account?'}</span>
                     <button
                       type="button"
@@ -1007,7 +1007,7 @@ export function AuthOnboardingModal({
               </div>
             ) : (
               <form onSubmit={handleCompleteOnboarding} className="space-y-4">
-                <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50/75 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.09]">
+                <div className="echo-auth-glass-card flex items-center justify-between gap-3 p-3 rounded-2xl">
               <div className="flex items-center gap-3 min-w-0">
                 <UserAvatar
                   name={fullName || pendingFirebaseUser?.displayName || 'User'}
@@ -1025,7 +1025,7 @@ export function AuthOnboardingModal({
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <label
-                  className={`min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-[#2a436e] bg-white dark:bg-[#0b162c] text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#172a50] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                  className={`echo-liquid-control min-h-[36px] px-3.5 py-1.5 text-xs font-medium rounded-full text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
                     uploadingAvatar ? 'opacity-60 pointer-events-none' : ''
                   }`}
                 >
@@ -1048,7 +1048,7 @@ export function AuthOnboardingModal({
                     type="button"
                     disabled={uploadingAvatar || busy}
                     onClick={() => setAvatarUrl(null)}
-                    className="min-h-[36px] px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-[#2a436e] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#172a50] transition-colors shrink-0"
+                    className="echo-liquid-control min-h-[36px] px-3 py-1.5 text-xs font-medium rounded-full text-slate-600 dark:text-slate-200 shrink-0 cursor-pointer"
                   >
                     Remove
                   </button>
@@ -1246,7 +1246,7 @@ export function AuthOnboardingModal({
                 placeholder={`${findCountryMeta(country)?.dialCode || '+233'} 24 000 0000`}
                 className={fieldClassName}
               />
-              <div className="mt-1.5 flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="echo-auth-glass-card echo-auth-glass-card--blue mt-2 p-2.5 rounded-2xl flex items-start gap-2 text-xs text-slate-600 dark:text-sky-100/85">
                 <ShieldCheck className="w-4 h-4 shrink-0 text-blue-600 dark:text-sky-400 mt-0.5" />
                 <span>
                   Never shown publicly on the map. Only verified leaders and authorized administrators can view this number to follow up. Make sure this number can receive calls.
@@ -1269,7 +1269,7 @@ export function AuthOnboardingModal({
               )}
             </LiquidWaterButton>
 
-            <div className="pt-2.5 border-t border-slate-200/75 dark:border-white/[0.08] flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+            <div className="echo-auth-footer-bar pt-2.5 flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
               <span className="truncate">
                 Signed in as {pendingFirebaseUser?.email || 'your account'}
               </span>

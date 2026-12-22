@@ -21,6 +21,7 @@ import {formatAuthOrFirestoreError} from '../lib/firebase';
 import {INTERNATIONAL_LOCATIONS} from '../lib/locations';
 import {SearchableCommunitySelect} from './SearchableCommunitySelect';
 import {SearchableCountrySelect} from './SearchableCountrySelect';
+import {LiquidWaterButton} from './LiquidWaterButton';
 
 interface ReportIssueModalProps {
   open: boolean;
@@ -285,16 +286,25 @@ export function ReportIssueModal({
     await submitFinalIssue();
   };
 
+  const glassFieldClassName =
+    'echo-auth-input w-full px-3.5 py-2.5 text-sm rounded-2xl text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 dark:[&>option]:bg-[#0b162c] dark:[&>option]:text-slate-100';
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={step === 'form' ? 'Report a Community Issue' : 'Possible Duplicate Reports Found'}
-      className="fixed inset-0 z-[500] bg-slate-950/50 dark:bg-[#020617]/80 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting && !uploadingPhoto) {
+          resetAndClose();
+        }
+      }}
+      className="fixed inset-0 z-[500] bg-slate-950/55 dark:bg-[#020617]/78 backdrop-blur-md flex items-center justify-center p-3 sm:p-4"
     >
-      <div className="bg-white dark:bg-[#0b162c] border border-slate-200 dark:border-[#1e3358] rounded-xl max-w-xl w-full max-h-[calc(100vh-1.5rem)] supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100vh-2rem)] sm:supports-[height:100dvh]:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden shadow-2xl">
+      <div className="echo-auth-glass-modal rounded-[28px] max-w-xl w-full max-h-[calc(100vh-1.5rem)] supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100vh-2rem)] sm:supports-[height:100dvh]:max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden">
+        <div className="echo-auth-form-pane flex flex-col flex-1 min-h-0 overflow-hidden">
         {/* Pinned Modal Header */}
-        <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 border-b border-slate-200 dark:border-[#1e3358] flex items-start justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 pt-5 pb-3.5 border-b border-white/60 dark:border-sky-200/15 flex items-start justify-between gap-3 shrink-0">
           <div className="space-y-1 min-w-0">
             <h2 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white">
               {step === 'form' ? 'Report a Community Issue' : 'Possible Duplicate Reports Found'}
@@ -305,159 +315,161 @@ export function ReportIssueModal({
                 : 'Unresolved issues nearby share similarities with your report. Please decide how to proceed.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={resetAndClose}
-            aria-label="Close report dialog"
-            className="min-h-[44px] min-w-[44px] -mr-2 -mt-1 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-[#11203d] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={resetAndClose}
+              aria-label="Close report dialog"
+              className="echo-liquid-control min-h-[40px] min-w-[40px] -mr-1 -mt-0.5 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white rounded-full shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-        {step === 'form' ? (
-          <form onSubmit={handleContinueFromForm} className="flex-1 min-h-0 flex flex-col">
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-4">
-              {error && (
-                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200">
-                  {error}
-                </div>
-              )}
-
-              {/* Step 1: Map Location */}
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#11203d]/70 border border-slate-200 dark:border-[#1e3358] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="text-xs font-medium text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" />
-                    <span>
-                      {pickedCoords
-                        ? `Location pinned (${community}, ${country})`
-                        : 'No map location pinned yet'}
-                    </span>
+          {step === 'form' ? (
+            <form onSubmit={handleContinueFromForm} className="flex-1 min-h-0 flex flex-col">
+              <div className="echo-auth-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-4 space-y-4">
+                {error && (
+                  <div className="echo-auth-glass-card echo-auth-glass-card--red p-3 rounded-2xl text-xs text-red-800 dark:text-red-200">
+                    {error}
                   </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {pickedCoords
-                      ? 'You can refine the pin position on the map anytime before submitting.'
-                      : 'Tap the exact location on the map (current GPS is not forced).'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={onStartMapPick}
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-medium bg-white dark:bg-[#0b162c] border border-slate-300 dark:border-[#2a436e] rounded-lg hover:bg-slate-100 dark:hover:bg-[#16294d] text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 self-start sm:self-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
-                >
-                  {pickedCoords ? 'Change Pin' : 'Pick on Map'}
-                </button>
-              </div>
+                )}
 
-              {/* Category */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Issue category *</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as IssueCategory)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
-                >
-                  {ISSUE_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{CATEGORY_HELPERS[category]}</p>
-              </div>
-
-              {/* Title */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Issue title *</label>
-                <input
-                  type="text"
-                  required
-                  minLength={LIMITS.MIN_TITLE_LEN}
-                  maxLength={LIMITS.MAX_TITLE_LEN}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Broken storm drain flooding main junction"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
-                />
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Description *</label>
-                <textarea
-                  rows={3}
-                  required
-                  minLength={LIMITS.MIN_DESC_LEN}
-                  maxLength={LIMITS.MAX_DESC_LEN}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe the community problem and how it affects residents..."
-                  className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
-                />
-              </div>
-
-              {/* Optional ECHO AI Draft Helper */}
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#11203d]/60 border border-slate-200 dark:border-[#1e3358] space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs text-slate-600 dark:text-slate-300">
-                    <span className="font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
-                      ECHO AI Draft Check
-                    </span>{' '}
-                    <span className="text-slate-500 dark:text-slate-400">
-                      (optional category, detail &amp; duplicate suggestions)
-                    </span>
+                {/* Step 1: Map Location */}
+                <div className="echo-auth-glass-card echo-auth-glass-card--blue p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-[0_6px_14px_-4px_rgba(14,165,233,0.45),inset_0_1px_1px_rgba(255,255,255,0.5)]">
+                      <MapPin className="w-4 h-4 shrink-0" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                        {pickedCoords
+                          ? `Location pinned (${community}, ${country})`
+                          : 'No map location pinned yet'}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-sky-100/75 mt-0.5">
+                        {pickedCoords
+                          ? 'You can refine the pin position on the map anytime before submitting.'
+                          : 'Tap the exact location on the map (current GPS is not forced).'}
+                      </p>
+                    </div>
                   </div>
                   <button
                     type="button"
-                    disabled={aiAnalyzing}
-                    onClick={() => void handleAnalyzeWithAi()}
-                    className="min-h-[34px] px-3 py-1 rounded-lg border border-blue-600/30 dark:border-sky-400/40 bg-white dark:bg-[#0b162c] text-xs font-medium text-blue-700 dark:text-sky-300 hover:bg-blue-50 dark:hover:bg-[#172a50] inline-flex items-center gap-1.5 disabled:opacity-50"
+                    onClick={onStartMapPick}
+                    className="echo-liquid-control min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-full text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
                   >
-                    {aiAnalyzing ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Analyzing...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Analyze Draft with ECHO AI</span>
-                      </>
-                    )}
+                    {pickedCoords ? 'Change Pin' : 'Pick on Map'}
                   </button>
                 </div>
 
-                {aiError && (
-                  <div className="text-xs text-red-700 dark:text-red-300">{aiError}</div>
-                )}
+                {/* Category */}
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">Issue category *</label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as IssueCategory)}
+                    className={glassFieldClassName}
+                  >
+                    {ISSUE_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{CATEGORY_HELPERS[category]}</p>
+                </div>
 
-                {aiAnalysis && (
-                  <div className="pt-2 border-t border-slate-200 dark:border-[#1e3358] space-y-2 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="text-slate-500 dark:text-slate-400">Suggested category: </span>
-                        <span className="font-semibold text-slate-900 dark:text-white">
-                          {aiAnalysis.suggestedCategory}
-                        </span>
-                      </div>
-                      {category !== aiAnalysis.suggestedCategory && (
-                        <button
-                          type="button"
-                          onClick={() => setCategory(aiAnalysis.suggestedCategory)}
-                          className="px-2.5 py-1 rounded-md bg-[#0f295c] dark:bg-sky-400 text-white dark:text-slate-950 text-[11px] font-medium hover:bg-[#173b82] dark:hover:bg-sky-300"
-                        >
-                          Apply Category
-                        </button>
-                      )}
+                {/* Title */}
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">Issue title *</label>
+                  <input
+                    type="text"
+                    required
+                    minLength={LIMITS.MIN_TITLE_LEN}
+                    maxLength={LIMITS.MAX_TITLE_LEN}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g., Broken storm drain flooding main junction"
+                    className={glassFieldClassName}
+                  />
+                </div>
+
+                {/* Description */}
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1.5">Description *</label>
+                  <textarea
+                    rows={3}
+                    required
+                    minLength={LIMITS.MIN_DESC_LEN}
+                    maxLength={LIMITS.MAX_DESC_LEN}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Describe the community problem and how it affects residents..."
+                    className={glassFieldClassName}
+                  />
+                </div>
+
+                {/* Optional ECHO AI Draft Helper */}
+                <div className="echo-auth-glass-card echo-auth-glass-card--blue p-3.5 rounded-2xl space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs text-slate-600 dark:text-slate-300">
+                      <span className="font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+                        ECHO AI Draft Check
+                      </span>{' '}
+                      <span className="text-slate-500 dark:text-sky-100/70">
+                        (optional category, detail &amp; duplicate suggestions)
+                      </span>
                     </div>
+                    <button
+                      type="button"
+                      disabled={aiAnalyzing}
+                      onClick={() => void handleAnalyzeWithAi()}
+                      className="echo-liquid-control min-h-[34px] px-3.5 py-1 rounded-full text-xs font-semibold text-blue-700 dark:text-sky-300 inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      {aiAnalyzing ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Analyzing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Analyze Draft with ECHO AI</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {aiError && (
+                    <div className="echo-auth-glass-card echo-auth-glass-card--red px-3 py-2 rounded-xl text-xs text-red-700 dark:text-red-200">{aiError}</div>
+                  )}
+
+                  {aiAnalysis && (
+                    <div className="pt-2.5 border-t border-white/60 dark:border-sky-200/15 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400">Suggested category: </span>
+                          <span className="font-semibold text-slate-900 dark:text-white">
+                            {aiAnalysis.suggestedCategory}
+                          </span>
+                        </div>
+                        {category !== aiAnalysis.suggestedCategory && (
+                          <LiquidWaterButton
+                            type="button"
+                            onClick={() => setCategory(aiAnalysis.suggestedCategory)}
+                            className="px-3 py-1 rounded-full text-white dark:text-slate-950 text-[11px] font-semibold cursor-pointer"
+                          >
+                            Apply Category
+                          </LiquidWaterButton>
+                        )}
+                      </div>
                     <p className="text-slate-600 dark:text-slate-300">
                       {aiAnalysis.categoryConfidenceNote}
                     </p>
 
                     {aiAnalysis.conciseSummary && (
-                      <div className="p-2 rounded-lg bg-white dark:bg-[#081124] border border-slate-200 dark:border-[#1e3358]">
+                      <div className="echo-auth-glass-card p-2.5 rounded-xl">
                         <span className="font-medium text-slate-800 dark:text-slate-200">
                           Concise summary:{' '}
                         </span>
@@ -490,7 +502,7 @@ export function ReportIssueModal({
                           return (
                             <div
                               key={sim.id}
-                              className="p-2 rounded-lg bg-white dark:bg-[#081124] border border-slate-200 dark:border-[#1e3358] flex items-center justify-between gap-2"
+                              className="echo-auth-glass-card p-2.5 rounded-xl flex items-center justify-between gap-2"
                             >
                               <div className="min-w-0">
                                 <div className="font-medium text-slate-900 dark:text-white truncate">
@@ -507,7 +519,7 @@ export function ReportIssueModal({
                                     resetAndClose();
                                     onOpenExistingIssue(existingObj);
                                   }}
-                                  className="px-2 py-1 rounded border border-slate-300 dark:border-[#2a436e] text-[11px] font-medium text-blue-700 dark:text-sky-400 hover:bg-slate-50 dark:hover:bg-[#11203d] shrink-0"
+                                  className="echo-liquid-control px-2.5 py-1 rounded-full text-[11px] font-semibold text-blue-700 dark:text-sky-300 shrink-0 cursor-pointer"
                                 >
                                   Open
                                 </button>
@@ -546,7 +558,7 @@ export function ReportIssueModal({
                     <select
                       value={region}
                       onChange={(e) => handleRegionChange(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                      className={glassFieldClassName}
                     >
                       {region &&
                         !selectedCountry.regions.some(
@@ -568,17 +580,17 @@ export function ReportIssueModal({
                       value={region}
                       onChange={(e) => setRegion(e.target.value)}
                       placeholder="e.g., State / Region / Province"
-                      className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                      className={glassFieldClassName}
                     />
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">District / Municipality *</label>
+                  <label className="block text-xs text-slate-600 dark:text-slate-300/80 mb-1">District / Municipality *</label>
                   {selectedRegion && selectedRegion.districts.length > 0 ? (
                     <select
                       value={district}
                       onChange={(e) => handleDistrictChange(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                      className={glassFieldClassName}
                     >
                       {district &&
                         !selectedRegion.districts.some(
@@ -600,14 +612,14 @@ export function ReportIssueModal({
                       value={district}
                       onChange={(e) => setDistrict(e.target.value)}
                       placeholder="e.g., District / City / Municipality"
-                      className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                      className={glassFieldClassName}
                     />
                   )}
                 </div>
                 <div>
                   <label
                     htmlFor="report-community"
-                    className="block text-xs text-slate-600 dark:text-slate-400 mb-1"
+                    className="block text-xs text-slate-600 dark:text-slate-300/80 mb-1"
                   >
                     Community *
                   </label>
@@ -634,25 +646,25 @@ export function ReportIssueModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Street / landmark note (optional)</label>
+                  <label className="block text-xs text-slate-600 dark:text-slate-300/80 mb-1">Street / landmark note (optional)</label>
                   <input
                     type="text"
                     maxLength={200}
                     value={addressNote}
                     onChange={(e) => setAddressNote(e.target.value)}
                     placeholder="Near central lorry station"
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                    className={glassFieldClassName}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Digital address (optional, e.g. GhanaPostGPS)</label>
+                  <label className="block text-xs text-slate-600 dark:text-slate-300/80 mb-1">Digital address (optional, e.g. GhanaPostGPS)</label>
                   <input
                     type="text"
                     maxLength={40}
                     value={digitalAddress}
                     onChange={(e) => setDigitalAddress(e.target.value)}
                     placeholder="CC-004-1234"
-                    className="w-full px-3 py-1.5 text-sm border border-slate-300 dark:border-[#2a436e] rounded-lg bg-white dark:bg-[#11203d] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600 dark:focus:ring-sky-400"
+                    className={glassFieldClassName}
                   />
                 </div>
               </div>
@@ -671,7 +683,7 @@ export function ReportIssueModal({
                 {photoUrls.length > 0 && (
                   <div className="grid grid-cols-4 gap-2">
                     {photoUrls.map((url, idx) => (
-                      <div key={`${url}-${idx}`} className="relative aspect-square rounded-lg border border-slate-200 dark:border-[#1e3358] overflow-hidden bg-slate-100 dark:bg-[#11203d]">
+                      <div key={`${url}-${idx}`} className="echo-auth-glass-card relative aspect-square rounded-2xl overflow-hidden">
                         {failedPhotos[url] ? (
                           <div className="w-full h-full flex flex-col items-center justify-center gap-1 p-2 text-center">
                             <ImageOff className="w-4 h-4 text-slate-400 dark:text-slate-500" />
@@ -692,7 +704,7 @@ export function ReportIssueModal({
                           type="button"
                           onClick={() => removePhoto(idx)}
                           aria-label={`Remove photograph ${idx + 1}`}
-                          className="absolute top-1 right-1 p-1 bg-slate-900/80 text-white rounded-md hover:bg-slate-900"
+                          className="absolute top-1.5 right-1.5 p-1.5 bg-slate-950/65 backdrop-blur-md border border-white/25 text-white rounded-full hover:bg-slate-950/85 cursor-pointer transition-colors"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -702,8 +714,8 @@ export function ReportIssueModal({
                 )}
 
                 {photoUrls.length < LIMITS.MAX_PHOTOS && (
-                  <label className="flex items-center justify-center gap-2 py-2.5 px-4 border border-dashed border-slate-300 dark:border-[#2a436e] rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#11203d] cursor-pointer">
-                    <ImagePlus className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+                  <label className="echo-auth-glass-card flex items-center justify-center gap-2 py-3 px-4 border-dashed !border-blue-400/55 dark:!border-sky-300/35 rounded-2xl text-xs font-medium text-slate-700 dark:text-sky-100 hover:!border-blue-500/80 dark:hover:!border-sky-300/60 transition-all cursor-pointer">
+                    <ImagePlus className="w-4 h-4 text-blue-600/80 dark:text-sky-300" />
                     <span>{uploadingPhoto ? 'Uploading photograph...' : 'Add photographs (JPEG, PNG, WebP)'}</span>
                     <input
                       type="file"
@@ -719,64 +731,64 @@ export function ReportIssueModal({
             </div>
 
             {/* Pinned Modal Footer */}
-            <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#0b162c] flex items-center justify-end gap-3 shrink-0">
+            <div className="echo-auth-footer-bar px-5 sm:px-6 py-3.5 flex items-center justify-end gap-3 shrink-0">
               <button
                 type="button"
                 onClick={resetAndClose}
-                className="min-h-[44px] px-4 py-2 text-sm text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                className="echo-liquid-control min-h-[42px] px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 rounded-full cursor-pointer"
               >
                 Cancel
               </button>
-              <button
+              <LiquidWaterButton
                 type="submit"
                 disabled={submitting || uploadingPhoto}
-                className="min-h-[44px] px-5 py-2 text-sm font-medium text-white dark:text-slate-950 bg-[#0f295c] dark:bg-sky-400 rounded-lg hover:bg-[#173b82] dark:hover:bg-sky-300 disabled:opacity-50 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
+                className="min-h-[42px] px-5 py-2 text-sm font-semibold text-white dark:text-slate-950 rounded-full disabled:opacity-50 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-sky-400"
               >
                 {submitting ? 'Submitting...' : 'Check & Submit Report'}
-              </button>
+              </LiquidWaterButton>
             </div>
           </form>
         ) : (
           <div className="flex-1 min-h-0 flex flex-col">
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 sm:px-6 py-4 space-y-2.5">
+            <div className="echo-auth-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 sm:px-6 py-4 space-y-2.5">
               {error && (
-                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-xs text-red-800 dark:text-red-200">
+                <div className="echo-auth-glass-card echo-auth-glass-card--red p-3 rounded-2xl text-xs text-red-800 dark:text-red-200">
                   {error}
                 </div>
               )}
               {duplicateMatches.map((match) => (
                 <div
                   key={match.issue.id}
-                  className="p-3.5 rounded-xl border border-slate-200 dark:border-[#1e3358] bg-slate-50 dark:bg-[#11203d]/70 space-y-2"
+                  className="echo-auth-glass-card p-3.5 rounded-2xl space-y-2"
                 >
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {match.reasons.join(' · ')} · {match.issue.confirmationCount} confirmations · Reported{' '}
                     {formatShortDate(match.issue.createdAt)}
                   </div>
                   <div className="text-sm font-semibold text-slate-900 dark:text-white">{match.issue.title}</div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">{match.issue.description}</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300/85 line-clamp-2">{match.issue.description}</p>
                   <div className="pt-1">
-                    <button
+                    <LiquidWaterButton
                       type="button"
                       onClick={() => {
                         const target = match.issue;
                         resetAndClose();
                         onOpenExistingIssue(target);
                       }}
-                      className="min-h-[40px] px-3 py-1.5 text-xs font-medium text-white dark:text-slate-950 bg-[#0f295c] dark:bg-sky-400 rounded-lg hover:bg-[#173b82] dark:hover:bg-sky-300"
+                      className="min-h-[40px] px-4 py-1.5 text-xs font-semibold text-white dark:text-slate-950 rounded-full cursor-pointer"
                     >
                       Option A: This is the same issue (Open &amp; Confirm)
-                    </button>
+                    </LiquidWaterButton>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#1e3358] bg-white dark:bg-[#0b162c] flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
+            <div className="echo-auth-footer-bar px-5 sm:px-6 py-3.5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setStep('form')}
-                className="min-h-[44px] px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                className="echo-liquid-control min-h-[42px] px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 rounded-full cursor-pointer"
               >
                 Back to edit
               </button>
@@ -784,13 +796,14 @@ export function ReportIssueModal({
                 type="button"
                 disabled={submitting}
                 onClick={submitFinalIssue}
-                className="min-h-[44px] px-4 py-2 text-xs sm:text-sm font-medium text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-[#2a436e] bg-white dark:bg-[#11203d] hover:bg-slate-50 dark:hover:bg-[#172a50] rounded-lg disabled:opacity-50"
+                className="echo-liquid-control min-h-[42px] px-4 py-2 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 rounded-full disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? 'Submitting...' : 'Option B: This is a different issue — Submit New'}
               </button>
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );
