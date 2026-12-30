@@ -9,6 +9,11 @@
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   html,
   body {
     font-family: var(--font-body);
@@ -27,6 +32,7 @@
     html,
     body {
       height: 100%;
+      min-height: 100dvh;
       overflow: hidden;
       overscroll-behavior: none;
     }
