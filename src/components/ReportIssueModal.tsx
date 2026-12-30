@@ -1,4 +1,4 @@
-import {useEffect, useState, type ChangeEvent, type FormEvent} from 'react';
+import {useEffect, useRef, useState, type ChangeEvent, type FormEvent} from 'react';
 import {ImageOff, ImagePlus, Loader2, MapPin, Sparkles, Trash2, X} from 'lucide-react';
 import {
   CATEGORY_HELPERS,
@@ -66,6 +66,8 @@ export function ReportIssueModal({
   const [aiError, setAiError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const issueSubmitInFlight = useRef(false);
+  const photoUploadInFlight = useRef(false);
 
   // Sync readable location fields when user picks exact spot on the map
   useEffect(() => {
@@ -139,6 +141,7 @@ export function ReportIssueModal({
   };
 
   const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    if (photoUploadInFlight.current) return;
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
     setError(null);
@@ -149,17 +152,18 @@ export function ReportIssueModal({
       return;
     }
 
+    photoUploadInFlight.current = true;
     setUploadingPhoto(true);
     try {
-      const uploaded: string[] = [];
       for (const file of files.slice(0, remaining)) {
         const url = await uploadFileToServer(file);
-        uploaded.push(url);
+        // Keep each completed upload even if a later file in the same batch fails.
+        setPhotoUrls((prev) => (prev.includes(url) ? prev : [...prev, url].slice(0, LIMITS.MAX_PHOTOS)));
       }
-      setPhotoUrls((prev) => [...prev, ...uploaded].slice(0, LIMITS.MAX_PHOTOS));
     } catch (err) {
       setError(formatAuthOrFirestoreError(err, 'Photo upload failed.'));
     } finally {
+      photoUploadInFlight.current = false;
       setUploadingPhoto(false);
       e.target.value = '';
     }
@@ -213,10 +217,12 @@ export function ReportIssueModal({
   };
 
   const submitFinalIssue = async () => {
+    if (issueSubmitInFlight.current) return;
     if (!pickedCoords) {
       setError('Please select the exact problem location on the map.');
       return;
     }
+    issueSubmitInFlight.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -241,6 +247,7 @@ export function ReportIssueModal({
     } catch (err) {
       setError(formatAuthOrFirestoreError(err, 'Could not submit issue.'));
     } finally {
+      issueSubmitInFlight.current = false;
       setSubmitting(false);
     }
   };
