@@ -1,4 +1,4 @@
-import {useEffect, useState, type ChangeEvent, type FormEvent} from 'react';
+import {useEffect, useRef, useState, type ChangeEvent, type FormEvent} from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -98,6 +98,8 @@ export function AuthOnboardingModal({
   const [authError, setAuthError] = useState<string | null>(null);
   const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const emailAuthInFlight = useRef(false);
+  const onboardingInFlight = useRef(false);
   const [resettingPassword, setResettingPassword] = useState(false);
   const [checkingVerification, setCheckingVerification] = useState(false);
   const [resendingVerification, setResendingVerification] = useState(false);
@@ -223,15 +225,35 @@ export function AuthOnboardingModal({
 
   const handleEmailAuth = async (e: FormEvent) => {
     e.preventDefault();
+    if (emailAuthInFlight.current) return;
+    emailAuthInFlight.current = true;
     setAuthError(null);
     setVerificationNotice(null);
 
+    if (!email.trim()) {
+      emailAuthInFlight.current = false;
+      setAuthError('Please enter a valid email address.');
+      return;
+    }
+
     if (authMode === 'register') {
+      if (password.trim().length === 0) {
+        emailAuthInFlight.current = false;
+        setAuthError('Password cannot contain only spaces.');
+        return;
+      }
+      if (password.length < 8) {
+        emailAuthInFlight.current = false;
+        setAuthError('Use a password with at least 8 characters.');
+        return;
+      }
       if (fullName.trim().length < 2) {
+        emailAuthInFlight.current = false;
         setAuthError('Please enter your full name.');
         return;
       }
       if (password !== confirmPassword) {
+        emailAuthInFlight.current = false;
         setAuthError('Passwords do not match. Please re-enter them.');
         return;
       }
@@ -280,6 +302,7 @@ export function AuthOnboardingModal({
     } catch (err) {
       setAuthError(formatAuthOrFirestoreError(err, 'Authentication failed.'));
     } finally {
+      emailAuthInFlight.current = false;
       setBusy(false);
     }
   };
@@ -349,21 +372,25 @@ export function AuthOnboardingModal({
 
   const handleCompleteOnboarding = async (e: FormEvent) => {
     e.preventDefault();
-    if (!pendingFirebaseUser) return;
+    if (!pendingFirebaseUser || onboardingInFlight.current) return;
+    onboardingInFlight.current = true;
     setAuthError(null);
 
     const nameTrimmed = fullName.trim();
     if (nameTrimmed.length < 2) {
+      onboardingInFlight.current = false;
       setAuthError('Please enter your full name.');
       return;
     }
     if (!country.trim() || !region.trim() || !district.trim() || !preferredCommunity.trim()) {
+      onboardingInFlight.current = false;
       setAuthError('Please complete your country, region/state, district, and preferred community.');
       return;
     }
 
     const phoneCheck = validateTelephone(telephone);
     if (!phoneCheck.valid) {
+      onboardingInFlight.current = false;
       setAuthError(phoneCheck.message || 'Invalid telephone number.');
       return;
     }
@@ -400,6 +427,7 @@ export function AuthOnboardingModal({
     } catch (err) {
       setAuthError(formatAuthOrFirestoreError(err, 'Could not save registration details.'));
     } finally {
+      onboardingInFlight.current = false;
       setBusy(false);
     }
   };
@@ -904,11 +932,11 @@ export function AuthOnboardingModal({
                             id="echo-register-password"
                             type={showPassword ? 'text' : 'password'}
                             required
-                            minLength={6}
+                            minLength={8}
                             autoComplete="new-password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            placeholder="At least 6 characters"
+                            placeholder="At least 8 characters"
                             className={`${fieldClassName} pl-10 pr-11`}
                           />
                           <button
@@ -955,7 +983,7 @@ export function AuthOnboardingModal({
                             id="echo-register-confirm"
                             type={showPassword ? 'text' : 'password'}
                             required
-                            minLength={6}
+                            minLength={8}
                             autoComplete="new-password"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
