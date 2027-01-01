@@ -1153,7 +1153,32 @@ export async function dispatchVerifiedPushEvent(params: {
     }
   } else if (input.event === 'issue_escalated' && isSafeId(input.issueId)) {
     const issue = await firestoreGetDoc<IssueRecord>(`issues/${input.issueId}`, idToken);
-    if (issue && issue.escalatedAt && issue.escalationTier !== 'community') {
+    const callerIsAuthorizedForIssue =
+      Boolean(issue) &&
+      (
+        issue!.reporterUid === callerUid ||
+        caller.role === 'global_admin' ||
+        (
+          caller.role === 'country_admin' &&
+          caller.scope.type === 'country_admin' &&
+          normalizePlace(caller.scope.country) === normalizePlace(issue!.country)
+        ) ||
+        (
+          caller.role === 'verified_leader' &&
+          caller.scope.type === 'leader' &&
+          leaderCoversIssue(
+            {
+              uid: callerUid,
+              tier: caller.scope.tier,
+              country: caller.scope.country,
+              areaOfResponsibility: caller.scope.areaOfResponsibility,
+              active: true,
+            },
+            issue!,
+          )
+        )
+      );
+    if (issue && callerIsAuthorizedForIssue && issue.escalatedAt && issue.escalationTier !== 'community') {
       const [leaders, confirmers] = await Promise.all([
         fetchActiveLeaders(idToken),
         fetchIssueConfirmers(issue.id, idToken),
